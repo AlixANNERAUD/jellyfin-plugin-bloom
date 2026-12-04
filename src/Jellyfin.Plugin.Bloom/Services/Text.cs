@@ -133,6 +133,7 @@ public static class Text
         ["IntroTooLarge"] = ("The intro is too large (100 MB at most).", "L'intro est trop lourde (100 Mo au maximum)."),
         ["IntroNotVideo"] = ("This file is not a video.", "Ce fichier n'est pas une vidéo."),
         ["FriendTag"] = ("Shared by {0}", "Fédération : {0}"),
+        ["LocalSourceTag"] = ("Bloom · This server", "Bloom · Ce serveur"),
     };
 
     /// <summary>

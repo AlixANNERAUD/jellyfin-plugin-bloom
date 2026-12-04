@@ -32,6 +32,8 @@
     <EmbeddedResource Include="Resources\bloom-mark.png" />
     <!-- The page an invite link opens. -->
     <EmbeddedResource Include="Resources\join.html" />
+    <!-- Library filter menu UI extension injected into Jellyfin Web. -->
+    <EmbeddedResource Include="Resources\library-filter.js" />
   </ItemGroup>
 
   <ItemGroup>

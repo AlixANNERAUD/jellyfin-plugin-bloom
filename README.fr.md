@@ -218,7 +218,8 @@ c'est **votre** serveur qui transcode.
 - **Les compteurs.** Le tableau de bord de Jellyfin additionne vos éléments et chaque copie de vos amis : un film que
   vous avez tous les deux dans deux qualités compte deux fois, une série que vous avez tous les deux aussi. L'onglet
   *Mes amis* de Bloom montre ce qui est à vous, ce qui vient de chaque ami, et ce que vous n'avez pas. Pour ne voir
-  que les éléments d'un ami dans une bibliothèque : *Filtres → Tags*, puis son tag (`Fédération : Alice`).
+  que vos propres films ou séries dans une bibliothèque, ouvrez *Filtres → Serveur* et cochez
+  **Ce serveur** ou les amis souhaités (dans les autres applications, *Filtres → Tags* propose **Bloom · Ce serveur** et le tag de chaque ami).
 - **Jellyseerr** (Seerr) affiche les films et épisodes de vos amis comme disponibles : personne ne les redemande.
   Bloom donne à Jellyfin la résolution, le codec et le HDR de leurs copies dès la synchro, sans attendre une
   première lecture. Si un ami arrive dans une bibliothèque séparée, cochez-la dans les réglages Jellyfin de

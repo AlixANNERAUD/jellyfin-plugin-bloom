@@ -544,6 +544,39 @@ def main():
     check(tag == "Fédération : Alice" and sorted(i["Name"] for i in tagged["Items"]) == ["Deux Versions", "Le Grand Test", "Série de Test"],
           f"le tag donné par la page filtre les éléments d'Alice dans Jellyfin ({tag})")
 
+    print("== Filtre par serveur dans la bibliothèque Films")
+    local_tag = "Bloom · Ce serveur"
+    movie_library = next(f["ItemId"] for f in folders if f["CollectionType"] == "movies")
+    movie_query = {"userId": SERVERS["bob"]["user"], "parentId": movie_library, "includeItemTypes": "Movie"}
+    for endpoint in ("/Items/Filters", "/Items/Filters2"):
+        code, options = api("bob", "GET", f"{endpoint}?{urllib.parse.urlencode(movie_query)}")
+        check(code == 200 and local_tag in options["Tags"] and tag in options["Tags"],
+              f"{endpoint} propose le serveur local et Alice")
+
+    def filtered_movies(tags, **params):
+        query = urllib.parse.urlencode({**movie_query, "recursive": "true", "tags": tags, **params})
+        _, response = api("bob", "GET", f"/Items?{query}")
+        return response
+
+    local = filtered_movies(local_tag, fields="Path")
+    check(sorted(i["Name"] for i in local["Items"]) == ["Deux Versions", "Film en Commun", "Le Film de Bob"]
+          and all(i["Path"].startswith("/media/") for i in local["Items"]), "seuls les films de Bob sont affichés")
+    combined = filtered_movies(f"{local_tag}|{tag}")
+    check(sorted(set(i["Name"] for i in combined["Items"])) == all_movies, "les deux tags incluent les films des deux serveurs")
+    page = filtered_movies(local_tag, limit=1)
+    check(len(page["Items"]) == 1 and page["TotalRecordCount"] == 3, "la pagination compte les films après le filtrage")
+    check(not filtered_movies(local_tag, searchTerm="Le Grand Test")["Items"], "la recherche exclut le film d'Alice")
+
+    alice_id = st_bob["Peers"][0]["Id"]
+    code, sources_info = api("bob", "GET", f"/Bloom/Sources?{urllib.parse.urlencode({'parentId': movie_library, 'includeItemTypes': 'Movie'})}")
+    check(code == 200 and [s["Id"] for s in sources_info["Sources"]] == ["local", alice_id]
+          and local_tag in sources_info["HiddenTags"] and tag in sources_info["HiddenTags"],
+          "/Bloom/Sources liste le serveur local et Alice pour la catégorie Serveur")
+    code, web_html = api("bob", "GET", "/web/index.html")
+    check(code == 200 and "../Bloom/Web/library-filter.js" in web_html, "l'interface web injecte le script de filtre par serveur")
+    code, js_body = api("bob", "GET", "/Bloom/Web/library-filter.js")
+    check(code == 200 and "bloomSources-accordion" in js_body, "le script de filtre par serveur est servi")
+
     print("== Versions : le même film ou épisode en plusieurs qualités")
     def sources(key, name):
         movie = next(i for i in items(key, "Movie") if i["Name"] == name)
