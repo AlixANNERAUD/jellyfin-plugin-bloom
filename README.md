@@ -107,11 +107,14 @@ Bloom's settings page (*Dashboard → Bloom*) has five tabs: **My friends**, **A
 
 1. **This server.** Enter your server's **public URL** (for example `https://jellyfin.example.com`, see
    [Networking](#networking)) and the name your friends will see.
-2. **Add a friend.** Tick what you share with them, create an invite and send them the code through a channel
-   you trust (Signal, WhatsApp…). An invite works once and expires after 7 days.
-3. **Your friend joins.** On their server, in *Add a friend*, they paste the code. Bloom shows your key's **fingerprint**: compare it
-   with them by voice or phone. If both match, nobody is in between. They tick what they share with you in return,
-   then accept. Both servers sync right away.
+2. **Add a friend.** Tick what you share with them, create an invite and send them the **link** through a
+   channel you trust (Signal, WhatsApp…), or let them scan its QR code. An invite works once and expires after 7
+   days.
+3. **Your friend joins.** The link opens a page on your server that says who invites them and what you share. They
+   enter the address of their Jellyfin and land on their Bloom page, invite filled in (they can also paste the
+   link there). They check the invite, tick what they share with you in return, then accept. Both servers sync right away. If their
+   Bloom is older than 0.4, the page gives them the same invite as a `bloom1:` code to paste instead (it is also
+   under the link on your side).
 4. **My friends.** For each friend you see what you share with them (change it at any time) and what they share
    with you. For each of their libraries, choose where it goes: **Add to "Movies"** (the default: mixed with
    yours), **Separate library** (a library named after theirs is created, like "Films (Alice)"), or **Don't
@@ -161,12 +164,13 @@ Your friends' servers, and their players, must be able to reach your server, and
   }
   ```
 
-- **You don't have to expose all of Jellyfin.** Friends only ever call `/Bloom/Peer/…`, so you can publish that
-  path alone, on its own domain, and use that domain as your public URL:
+- **You don't have to expose all of Jellyfin.** Friends' servers only ever call `/Bloom/Peer/…`, and your
+  friends open `/Bloom/Join/…` (the page of an invite link), so you can publish those paths alone, on their own
+  domain, and use that domain as your public URL:
 
   ```caddy
   bloom.example.com {
-      @bloom path /Bloom/Peer/*
+      @bloom path /Bloom/Peer/* /Bloom/Join/*
       reverse_proxy @bloom localhost:8096
       respond 404
   }
@@ -219,7 +223,7 @@ typical 1080p file, 25–80 Mbit/s for 4K. If your device can't play the format,
 
 ```
          Alice's server                                         Bob's server
- ┌──────────────────────────────┐   1. invite code        ┌──────────────────────────────┐
+ ┌──────────────────────────────┐   1. invite link        ┌──────────────────────────────┐
  │ ECDSA key  (fingerprint A1…) │ ──── (Signal, etc.) ──▶ │ ECDSA key  (fingerprint C3…) │
  │                              │ ◀── 2. signed request ─ │                              │
  │                              │ ── 3. signed answer ──▶ │                              │
@@ -229,10 +233,12 @@ typical 1080p file, 25–80 Mbit/s for 4K. If your device can't play the format,
  └──────────────────────────────┘                         └──────────────────────────────┘
 ```
 
-1. Alice creates an **invite**: her server's URL, her public key and a one-time token, valid for 7 days. She
-   sends it to Bob through a channel she trusts.
-2. Bob pastes the code. His server shows Alice's **fingerprint** (to compare by voice), then sends Alice his own
-   URL and public key, **signed** with his key, along with the token.
+1. Alice creates an **invite**, valid for 7 days, and sends Bob its link through a channel she trusts:
+   `https://alice.example/Bloom/Join/` followed by her server id (a hash of her public key) and a one-time token.
+2. Bob's server reads the invite on Alice's server (`/Bloom/Peer/Invite/…`): her public key, which must hash to
+   the id in the link, and what she shares. It shows Alice's **fingerprint** (to compare by voice if they want),
+   then sends Alice Bob's own URL and public key, **signed** with his key, along with the token. A `bloom1:` code
+   carries the same invite with the whole key in it, for a Bloom older than 0.4.
 3. Alice's server checks the token, saves Bob's key and answers with a message **signed** with her key, which
    Bob's server checks against the key from the invite. Nobody can get in between.
 4. Each server fetches the **catalog** of what the other shares with it (signed, timestamped requests and
@@ -251,7 +257,9 @@ id, then compared by file size) using Jellyfin's own versions feature.
 | Endpoint | Authentication | Purpose |
 | --- | --- | --- |
 | `GET /Bloom/Peer/Info` | none | public identity (id, name, fingerprint) |
+| `GET /Bloom/Peer/Invite/{code}` | invite token (in the code) | inviter's key and name, what the invite shares |
 | `POST /Bloom/Peer/Pair` | signature + invite token | key exchange |
+| `GET /Bloom/Join/{code}` | invite token (in the code) | the page an invite link opens (HTML) |
 | `POST /Bloom/Peer/Libraries` | signature | libraries shared with the caller |
 | `GET /Bloom/Peer/Catalog?library=&start=&limit=` | signature | a page of the catalog (with playback tokens) |
 | `GET /Bloom/Peer/Image/{id}/{type}` | signature | poster, backdrop, logo… |

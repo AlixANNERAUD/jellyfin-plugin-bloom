@@ -98,8 +98,36 @@ public class PeerController : ControllerBase
         Name = _store.GetDisplayName(),
         Fingerprint = _identity.Fingerprint,
         Version = typeof(Plugin).Assembly.GetName().Version?.ToString() ?? "0",
-        Protocol = FedProtocol.Version
+        Protocol = FedProtocol.Version,
+        InviteLinks = true
     };
+
+    /// <summary>
+    /// What an invite link leads to: who invites, with which key, and what they share. The friend's server reads it
+    /// before pairing and checks the key against the server id in the link; the token in the link is the secret.
+    /// </summary>
+    /// <param name="code">Code, from the link.</param>
+    /// <returns>The invite, or 404 if it is unknown, used or expired.</returns>
+    [HttpGet("Invite/{code}")]
+    public ActionResult Invite([FromRoute] string code)
+    {
+        if (_pairing.FindInvite(code) is not { } found)
+        {
+            return Unsigned(StatusCodes.Status404NotFound, "UnknownInvite");
+        }
+
+        Response.Headers.CacheControl = "no-store";
+        return JsonContent(StatusCodes.Status200OK, JsonSerializer.Serialize(
+            new InviteDetails
+            {
+                V = FedProtocol.Version,
+                Name = _store.GetDisplayName(),
+                Key = _identity.PublicKey,
+                Exp = new DateTimeOffset(DateTime.SpecifyKind(found.Invite.ExpiresUtc, DateTimeKind.Utc)).ToUnixTimeSeconds(),
+                Libraries = _catalog.DescribeLibraries(found.Invite.SharedLibraryIds)
+            },
+            Models.Json.Options));
+    }
 
     /// <summary>
     /// Completes the key exchange started by an invite.

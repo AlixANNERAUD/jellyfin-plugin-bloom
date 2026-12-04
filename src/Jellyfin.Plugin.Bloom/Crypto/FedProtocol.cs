@@ -18,6 +18,11 @@ public static class FedProtocol
     /// <summary>Prefix of invite codes.</summary>
     public const string InvitePrefix = "bloom1:";
 
+    /// <summary>
+    /// Path of invite links, after the inviter's public URL. Followed by base64url(server id ‖ token): 32 bytes.
+    /// </summary>
+    public const string JoinPath = "/Bloom/Join/";
+
     /// <summary>Header carrying the sender's server id.</summary>
     public const string HeaderSender = "X-Bloom-Sender";
 

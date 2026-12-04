@@ -1,5 +1,18 @@
 # Changelog
 
+## Unreleased
+
+- Invite a friend with a **link** instead of a long code: `https://your-server/Bloom/Join/…`, with a QR code and,
+  on a phone, a *Share* button. The link opens a page on your server, styled like Jellyfin's login page, that tells
+  your friend who invites them and what you share, asks for the address of their Jellyfin, then opens their Bloom
+  page with the invite filled in.
+  If Bloom isn't installed there yet, the page explains how to install it. They can also paste the link in *Add a
+  friend*, which now shows what you share before they accept.
+- `bloom1:` codes still work: a friend whose Bloom is older than 0.4 gets the same invite as a code, on the
+  link's page or under the link on your side.
+- If you publish only `/Bloom/Peer/` (see *Networking*), also publish `/Bloom/Join/`: that's the page of a link.
+  Without it, a link still works when pasted in Bloom, but not when opened.
+
 ## 0.3.3
 
 - You can share a *Mixed movies and shows* library. Your friends see it as two libraries, its movies and its

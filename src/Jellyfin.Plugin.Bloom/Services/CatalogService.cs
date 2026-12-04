@@ -132,6 +132,20 @@ public sealed class CatalogService
     }
 
     /// <summary>
+    /// Names and types of some of our shareable libraries: what an invite shares.
+    /// </summary>
+    /// <param name="ids">Library ids.</param>
+    /// <returns>Libraries, in the server's order.</returns>
+    public List<InviteLibrary> DescribeLibraries(IEnumerable<Guid> ids)
+    {
+        var wanted = ids.ToHashSet();
+        return GetLocalShareableLibraries()
+            .Where(l => Guid.TryParse(l.Id, out var id) && wanted.Contains(id))
+            .Select(l => new InviteLibrary { Name = l.Name, CollectionType = l.CollectionType })
+            .ToList();
+    }
+
+    /// <summary>
     /// Lists the libraries a friend may see.
     /// </summary>
     /// <param name="peer">Friend.</param>

@@ -3,6 +3,7 @@ using System.Buffers.Text;
 using System.Collections.Generic;
 using System.Linq;
 using System.Net.Http;
+using System.Security.Cryptography;
 using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
@@ -35,9 +36,26 @@ public sealed class FederationException : Exception
 }
 
 /// <summary>
-/// Friendship establishment: invite codes and the key exchange.
+/// An invite read from a link or a code, with what it shares when the inviter's server said so (links only).
+/// </summary>
+/// <param name="Invite">The invite.</param>
+/// <param name="Libraries">Libraries shared by the invite, or null when unknown (bloom1 codes).</param>
+public sealed record ResolvedInvite(InviteCode Invite, IReadOnlyList<InviteLibrary>? Libraries);
+
+/// <summary>
+/// An invite just created: the link to send, and the same invite as a code for friends whose Bloom is older than 0.4.
+/// </summary>
+/// <param name="Link">Invite link.</param>
+/// <param name="Code">The same invite as a "bloom1:" code.</param>
+/// <param name="ExpiresUtc">Expiry.</param>
+public sealed record CreatedInvite(string Link, string Code, DateTime ExpiresUtc);
+
+/// <summary>
+/// Friendship establishment: invites and the key exchange.
 /// <para>
-/// 1. Alice creates an invite: her URL, public key and a one-time token, sent to Bob through a trusted channel.<br/>
+/// 1. Alice creates an invite and sends it to Bob through a trusted channel: either a link (her URL, then her server
+///    id and a one-time token; Bob's server reads her key at that URL and checks it against the id, which is a hash
+///    of it), or a "bloom1:" code (her URL, public key and the token).<br/>
 /// 2. Bob accepts it: his server sends its own URL and public key to Alice's server, signed with his key, with the token.<br/>
 /// 3. Alice's server checks the token, stores Bob's key and answers with a response signed by her key,
 ///    which Bob's server checks against the key from the invite (no man in the middle possible).<br/>
@@ -46,6 +64,9 @@ public sealed class FederationException : Exception
 /// </summary>
 public sealed class PairingService
 {
+    private const int MaxInviteLibraries = 50;
+    private const int MaxShownName = 100;
+
     private static readonly TimeSpan InviteLifetime = TimeSpan.FromDays(7);
 
     private readonly FederationStore _store;
@@ -122,25 +143,87 @@ public sealed class PairingService
         }
 
         invite.Url = NormalizeUrl(invite.Url) ?? throw new FederationException("InvalidInviteUrl");
-        if (DateTimeOffset.FromUnixTimeSeconds(invite.Exp) < DateTimeOffset.UtcNow)
-        {
-            throw new FederationException("InviteExpired");
-        }
-
+        CheckExpiry(invite.Exp);
         return invite;
     }
 
+    // The expiry the inviter wrote, compared as a number: a date can't hold every value it may send.
+    private static void CheckExpiry(long exp)
+    {
+        if (exp > DateTimeOffset.MaxValue.ToUnixTimeSeconds())
+        {
+            throw new FederationException("IncompatibleInvite");
+        }
+
+        if (exp < DateTimeOffset.UtcNow.ToUnixTimeSeconds())
+        {
+            throw new FederationException("InviteExpired");
+        }
+    }
+
     /// <summary>
-    /// Creates an invite code.
+    /// Splits the code of an invite link into the inviter's server id and the invite token.
+    /// </summary>
+    /// <param name="code">Code (the end of the link).</param>
+    /// <param name="serverId">Inviter's server id.</param>
+    /// <param name="token">Invite token.</param>
+    /// <returns>Whether the code is well formed.</returns>
+    public static bool TryParseLinkCode(string? code, out string serverId, out string token)
+    {
+        serverId = token = string.Empty;
+        var bytes = code is { Length: 43 } ? FedProtocol.TryDecodeBase64Url(code) : null;
+        if (bytes is not { Length: 32 })
+        {
+            return false;
+        }
+
+        serverId = Convert.ToHexStringLower(bytes, 0, 16);
+        token = Base64Url.EncodeToString(bytes.AsSpan(16));
+        return true;
+    }
+
+    /// <summary>
+    /// Splits an invite link into the inviter's address and the code.
+    /// </summary>
+    /// <param name="link">Link, such as https://jellyfin.example.com/Bloom/Join/….</param>
+    /// <param name="baseUrl">Inviter's address (the link's URL before "/Bloom/Join/").</param>
+    /// <param name="code">Code.</param>
+    /// <returns>Whether it is an invite link.</returns>
+    public static bool TryParseLink(string? link, out string baseUrl, out string code)
+    {
+        baseUrl = code = string.Empty;
+        if (string.IsNullOrWhiteSpace(link)
+            || !Uri.TryCreate(link.Trim(), UriKind.Absolute, out var uri)
+            || (uri.Scheme != Uri.UriSchemeHttp && uri.Scheme != Uri.UriSchemeHttps)
+            || !string.IsNullOrEmpty(uri.UserInfo))
+        {
+            return false;
+        }
+
+        var path = uri.AbsolutePath;
+        var index = path.LastIndexOf(FedProtocol.JoinPath, StringComparison.OrdinalIgnoreCase);
+        if (index < 0)
+        {
+            return false;
+        }
+
+        code = path[(index + FedProtocol.JoinPath.Length)..].TrimEnd('/');
+        baseUrl = NormalizeUrl(uri.GetLeftPart(UriPartial.Authority) + path[..index]) ?? string.Empty;
+        return baseUrl.Length > 0 && TryParseLinkCode(code, out _, out _);
+    }
+
+    /// <summary>
+    /// Creates an invite.
     /// </summary>
     /// <param name="sharedLibraryIds">Libraries the new friend will see.</param>
     /// <param name="label">Free label.</param>
-    /// <returns>The code and its expiry.</returns>
-    public (string Code, DateTime ExpiresUtc) CreateInvite(List<Guid> sharedLibraryIds, string? label)
+    /// <returns>The link, the same invite as a code, and its expiry.</returns>
+    public CreatedInvite CreateInvite(List<Guid> sharedLibraryIds, string? label)
     {
         var settings = _store.Snapshot().Settings;
         var url = NormalizeUrl(settings.PublicUrl) ?? throw new FederationException("SetPublicUrlFirst");
-        var token = FedProtocol.RandomToken(32);
+        var tokenBytes = RandomNumberGenerator.GetBytes(16);
+        var token = Base64Url.EncodeToString(tokenBytes);
         var expires = DateTime.UtcNow.Add(InviteLifetime);
 
         _store.Update(s =>
@@ -155,6 +238,35 @@ public sealed class PairingService
             });
         });
 
+        var linkCode = Base64Url.EncodeToString([.. Convert.FromHexString(_identity.ServerId), .. tokenBytes]);
+        return new CreatedInvite(url + FedProtocol.JoinPath + linkCode, LegacyCode(url, token, expires), expires);
+    }
+
+    /// <summary>
+    /// Finds the pending invite of a link's code, if it is one of ours and still valid.
+    /// </summary>
+    /// <param name="code">Code (the end of the link).</param>
+    /// <returns>The invite and its token, or null.</returns>
+    public (PendingInvite Invite, string Token)? FindInvite(string? code)
+    {
+        if (!TryParseLinkCode(code, out var serverId, out var token) || serverId != _identity.ServerId)
+        {
+            return null;
+        }
+
+        var invite = _store.FindInvite(FedProtocol.HashSecret(token));
+        return invite is null ? null : (invite, token);
+    }
+
+    /// <summary>
+    /// Writes one of our invites as a "bloom1:" code, which friends with a Bloom older than 0.4 can paste.
+    /// </summary>
+    /// <param name="url">Our public URL.</param>
+    /// <param name="token">Invite token.</param>
+    /// <param name="expiresUtc">Expiry.</param>
+    /// <returns>The code.</returns>
+    public string LegacyCode(string url, string token, DateTime expiresUtc)
+    {
         var invite = new InviteCode
         {
             V = FedProtocol.Version,
@@ -163,22 +275,86 @@ public sealed class PairingService
             Url = url,
             Key = _identity.PublicKey,
             Token = token,
-            Exp = new DateTimeOffset(expires).ToUnixTimeSeconds()
+            Exp = new DateTimeOffset(DateTime.SpecifyKind(expiresUtc, DateTimeKind.Utc)).ToUnixTimeSeconds()
         };
 
-        return (FedProtocol.InvitePrefix + Base64Url.EncodeToString(JsonSerializer.SerializeToUtf8Bytes(invite, Json.Options)), expires);
+        return FedProtocol.InvitePrefix + Base64Url.EncodeToString(JsonSerializer.SerializeToUtf8Bytes(invite, Json.Options));
     }
+
+    /// <summary>
+    /// Reads an invite link or a "bloom1:" code. For a link, asks the inviter's server for its key and checks it
+    /// against the server id in the link.
+    /// </summary>
+    /// <param name="input">Link or code.</param>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    /// <returns>The invite.</returns>
+    public async Task<ResolvedInvite> ResolveInviteAsync(string? input, CancellationToken cancellationToken)
+    {
+        var text = input?.Trim() ?? string.Empty;
+        if (text.StartsWith(FedProtocol.InvitePrefix, StringComparison.Ordinal))
+        {
+            return new ResolvedInvite(DecodeInvite(text), null);
+        }
+
+        if (!TryParseLink(text, out var baseUrl, out var code))
+        {
+            throw new FederationException("NotAnInvite");
+        }
+
+        TryParseLinkCode(code, out var serverId, out var token);
+        if (serverId == _identity.ServerId)
+        {
+            throw new FederationException("OwnInvite");
+        }
+
+        var details = await _client.GetInviteAsync(baseUrl, code, cancellationToken).ConfigureAwait(false);
+        if (details.V != FedProtocol.Version)
+        {
+            throw new FederationException("IncompatibleInvite");
+        }
+
+        if (!ServerIdentity.IsValidPublicKey(details.Key) || ServerIdentity.ComputeServerId(details.Key) != serverId)
+        {
+            throw new FederationException("InvalidInviteKey");
+        }
+
+        CheckExpiry(details.Exp);
+
+        // Only the key is checked (against the id): what else the answer says is shown, so it is kept short.
+        var invite = new InviteCode
+        {
+            V = details.V,
+            Id = serverId,
+            Name = string.IsNullOrWhiteSpace(details.Name) ? new Uri(baseUrl).Host : Shorten(details.Name.Trim()),
+            Url = baseUrl,
+            Key = details.Key,
+            Token = token,
+            Exp = details.Exp
+        };
+        var libraries = (details.Libraries ?? [])
+            .Where(l => l is not null)
+            .Take(MaxInviteLibraries)
+            .Select(l => new InviteLibrary
+            {
+                Name = Shorten(l.Name?.Trim() ?? string.Empty),
+                CollectionType = l.CollectionType is "movies" or "tvshows" or "mixed" ? l.CollectionType : string.Empty
+            })
+            .ToList();
+        return new ResolvedInvite(invite, libraries);
+    }
+
+    private static string Shorten(string text) => text.Length <= MaxShownName ? text : text[..MaxShownName] + "…";
 
     /// <summary>
     /// Accepts a friend's invite: performs the key exchange with their server.
     /// </summary>
-    /// <param name="code">Invite code.</param>
+    /// <param name="code">Invite link or code.</param>
     /// <param name="sharedLibraryIds">Our libraries shared back with them.</param>
     /// <param name="cancellationToken">Cancellation token.</param>
     /// <returns>The new friend.</returns>
     public async Task<PeerRecord> AcceptInviteAsync(string code, List<Guid> sharedLibraryIds, CancellationToken cancellationToken)
     {
-        var invite = DecodeInvite(code);
+        var invite = (await ResolveInviteAsync(code, cancellationToken).ConfigureAwait(false)).Invite;
         if (invite.Id == _identity.ServerId)
         {
             throw new FederationException("OwnInvite");

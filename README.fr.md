@@ -108,11 +108,14 @@ La page de réglages de Bloom (*Tableau de bord → Bloom*) a cinq onglets : **M
 
 1. **Ce serveur.** Indiquez l'**URL publique** de votre serveur (par exemple `https://jellyfin.exemple.fr`, voir
    [Réseau](#réseau)) et le nom que verront vos amis.
-2. **Ajouter un ami.** Cochez ce que vous lui partagez, créez l'invitation et envoyez-lui le code par un canal de
-   confiance (Signal, WhatsApp…). Une invitation ne sert qu'une fois et expire au bout de 7 jours.
-3. **Votre ami vous rejoint.** Sur son serveur, dans *Ajouter un ami*, il colle le code. Bloom affiche l'**empreinte** de votre clé :
-   comparez-la avec lui de vive voix ou par téléphone. Si elles sont identiques, personne ne s'est intercalé. Il coche
-   ce qu'il vous partage en retour, puis accepte. Les deux serveurs se synchronisent aussitôt.
+2. **Ajouter un ami.** Cochez ce que vous lui partagez, créez l'invitation et envoyez-lui le **lien** par un canal
+   de confiance (Signal, WhatsApp…), ou faites-lui scanner son QR code. Une invitation ne sert qu'une fois et expire
+   au bout de 7 jours.
+3. **Votre ami vous rejoint.** Le lien ouvre une page de votre serveur qui lui dit qui l'invite et ce que vous
+   partagez. Il indique l'adresse de son Jellyfin et arrive sur sa page Bloom, l'invitation déjà remplie (il peut
+   aussi y coller le lien). Il vérifie l'invitation, coche ce qu'il vous partage en retour, puis accepte. Les deux serveurs se
+   synchronisent aussitôt. Si son Bloom est antérieur à la 0.4, la page lui donne la même invitation sous forme de
+   code `bloom1:` à coller (vous l'avez aussi sous le lien).
 4. **Mes amis.** Pour chaque ami, vous voyez ce que vous partagez avec lui (modifiable à tout moment) et ce qu'il
    partage avec vous. Pour chacune de ses bibliothèques, choisissez où elle va : **Ajouter à « Films »** (par
    défaut : mélangée aux vôtres), **Bibliothèque séparée** (une bibliothèque au nom de la sienne est créée, par
@@ -163,12 +166,13 @@ Les serveurs de vos amis, et leurs lecteurs, doivent pouvoir joindre votre serve
   }
   ```
 
-- **Pas besoin d'exposer tout Jellyfin.** Vos amis n'appellent que `/Bloom/Peer/…` : vous pouvez publier ce
-  chemin seul, sur son propre domaine, et utiliser ce domaine comme URL publique :
+- **Pas besoin d'exposer tout Jellyfin.** Les serveurs de vos amis n'appellent que `/Bloom/Peer/…`, et vos amis
+  ouvrent `/Bloom/Join/…` (la page d'un lien d'invitation) : vous pouvez publier ces chemins seuls, sur leur propre
+  domaine, et utiliser ce domaine comme URL publique :
 
   ```caddy
   bloom.exemple.fr {
-      @bloom path /Bloom/Peer/*
+      @bloom path /Bloom/Peer/* /Bloom/Join/*
       reverse_proxy @bloom localhost:8096
       respond 404
   }
@@ -229,7 +233,7 @@ c'est **votre** serveur qui transcode.
 
 ```
         Serveur d'Alice                                         Serveur de Bob
- ┌──────────────────────────────┐  1. code d'invitation   ┌──────────────────────────────┐
+ ┌──────────────────────────────┐  1. lien d'invitation   ┌──────────────────────────────┐
  │ clé ECDSA  (empreinte A1…)   │ ──── (Signal, etc.) ──▶ │ clé ECDSA  (empreinte C3…)   │
  │                              │ ◀── 2. demande signée ─ │                              │
  │                              │ ── 3. réponse signée ─▶ │                              │
@@ -239,10 +243,14 @@ c'est **votre** serveur qui transcode.
  └──────────────────────────────┘                         └──────────────────────────────┘
 ```
 
-1. Alice crée une **invitation** : l'URL de son serveur, sa clé publique et un jeton à usage unique, valable 7 jours.
-   Elle l'envoie à Bob par un canal de confiance.
-2. Bob colle le code. Son serveur affiche l'**empreinte** d'Alice (à comparer de vive voix), puis envoie à Alice sa
-   propre URL et sa clé publique, **signées** avec sa clé, avec le jeton.
+1. Alice crée une **invitation**, valable 7 jours, et envoie son lien à Bob par un canal de confiance :
+   `https://alice.exemple/Bloom/Join/` suivi de l'identifiant de son serveur (une empreinte de sa clé publique) et
+   d'un jeton à usage unique.
+2. Le serveur de Bob lit l'invitation sur celui d'Alice (`/Bloom/Peer/Invite/…`) : sa clé publique, dont
+   l'empreinte doit correspondre à l'identifiant du lien, et ce qu'elle partage. Il affiche l'**empreinte** d'Alice
+   (à comparer de vive voix si on le souhaite), puis envoie à Alice la propre URL de Bob et sa clé publique,
+   **signées** avec sa clé, avec le jeton. Un code `bloom1:` contient la même invitation avec la clé entière, pour
+   un Bloom antérieur à la 0.4.
 3. Le serveur d'Alice vérifie le jeton, enregistre la clé de Bob et répond par un message **signé** avec sa clé, que
    le serveur de Bob vérifie avec la clé de l'invitation. Personne ne peut s'intercaler.
 4. Chaque serveur récupère le **catalogue** de ce que l'autre lui partage (requêtes et réponses signées, horodatées,

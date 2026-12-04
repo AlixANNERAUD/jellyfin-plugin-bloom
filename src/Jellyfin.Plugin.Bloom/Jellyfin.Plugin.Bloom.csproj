@@ -30,6 +30,8 @@
     <EmbeddedResource Include="Resources\Inter-SemiBold.ttf" />
     <EmbeddedResource Include="Resources\Inter-Bold.ttf" />
     <EmbeddedResource Include="Resources\bloom-mark.png" />
+    <!-- The page an invite link opens. -->
+    <EmbeddedResource Include="Resources\join.html" />
   </ItemGroup>
 
   <ItemGroup>

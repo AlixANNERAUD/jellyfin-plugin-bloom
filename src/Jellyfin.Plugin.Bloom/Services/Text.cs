@@ -25,7 +25,7 @@ public static class Text
     internal static IReadOnlyDictionary<string, (string En, string Fr)> All { get; } = new Dictionary<string, (string En, string Fr)>(StringComparer.Ordinal)
     {
         // Pairing.
-        ["NotAnInvite"] = ("This is not a Bloom invite code.", "Ce n'est pas un code d'invitation Bloom."),
+        ["NotAnInvite"] = ("This is not a Bloom invite link or code.", "Ce n'est pas un lien ou un code d'invitation Bloom."),
         ["CorruptInvite"] = ("This invite code is corrupted.", "Code d'invitation corrompu."),
         ["IncompatibleInvite"] = ("This invite code is corrupted or comes from an incompatible version.", "Code d'invitation corrompu ou d'une version incompatible."),
         ["InvalidInviteKey"] = ("The key in this invite is invalid.", "La clé contenue dans l'invitation est invalide."),
@@ -41,6 +41,7 @@ public static class Text
         ["SelfFriend"] = ("A server can't be friends with itself.", "Un serveur ne peut pas être ami avec lui-même."),
         ["InvalidUrl"] = ("Invalid URL.", "URL invalide."),
         ["UnknownInvite"] = ("Unknown invite, already used or expired.", "Invitation inconnue, déjà utilisée ou expirée."),
+        ["InviterUnreachable"] = ("Your friend's server didn't answer: {0}", "Le serveur de votre ami n'a pas répondu : {0}"),
 
         // Requests between servers (the code travels with the error, so each side reads it in its own language).
         ["InvalidLibrary"] = ("Invalid library.", "Bibliothèque invalide."),
@@ -90,6 +91,39 @@ public static class Text
         ["ArrWrongApp"] = ("This address is not {0} (it answered as {1}).", "Cette adresse n'est pas celle de {0} (elle a répondu en tant que {1})."),
         ["ArrTooOld"] = ("Bloom needs {0} 4 or later.", "Bloom a besoin de {0} 4 ou plus récent."),
         ["ArrNoRootFolder"] = ("{0} has no root folder or quality profile: add one in {0} so Bloom can add your friends' items.", "{0} n'a pas de dossier racine ou de profil de qualité : ajoutez-en un dans {0} pour que Bloom puisse y ajouter les éléments de vos amis."),
+
+        // The page an invite link opens, read by the invited friend ({0}: who invites).
+        ["JoinPageTitle"] = ("{0} invites you to Bloom", "{0} vous invite sur Bloom"),
+        ["JoinTitle"] = ("{0} invites you to share your libraries", "{0} vous invite à partager vos bibliothèques"),
+        ["JoinLead"] = ("Bloom connects your Jellyfin servers: what {0} shares appears in your libraries and plays from their server. You choose what you share in return.", "Bloom relie vos serveurs Jellyfin : ce que {0} partage apparaît dans vos bibliothèques et se lit depuis son serveur. Vous choisissez ce que vous partagez en retour."),
+        ["JoinShares"] = ("What {0} shares with you", "Ce que {0} partage avec vous"),
+        ["JoinSharesNothing"] = ("Nothing yet: {0} can choose later.", "Rien pour l'instant : {0} pourra choisir plus tard."),
+        ["JoinAddressLabel"] = ("Your Jellyfin server's address", "L'adresse de votre serveur Jellyfin"),
+        ["JoinAddressPlaceholder"] = ("https://jellyfin.example.com", "https://jellyfin.exemple.fr"),
+        ["JoinContinue"] = ("Continue", "Continuer"),
+        ["JoinAdminHint"] = ("This opens your Jellyfin: sign in with an administrator account.", "Votre Jellyfin va s'ouvrir : connectez-vous avec un compte administrateur."),
+        ["JoinChecking"] = ("Looking for Bloom on your server…", "Recherche de Bloom sur votre serveur…"),
+        ["JoinRedirecting"] = ("Opening your Jellyfin…", "Ouverture de votre Jellyfin…"),
+        ["JoinInvalidAddress"] = ("Enter your server's address, for example https://jellyfin.example.com.", "Indiquez l'adresse de votre serveur, par exemple https://jellyfin.exemple.fr."),
+        ["JoinOwnServer"] = ("This is {0}'s server: enter the address of yours.", "C'est le serveur de {0} : indiquez l'adresse du vôtre."),
+        ["JoinOldTitle"] = ("Your Bloom ({0}) doesn't know invite links yet", "Votre Bloom ({0}) ne connaît pas encore les liens d'invitation"),
+        ["JoinOldText"] = ("Update it (Dashboard → Plugins), or paste this code in Bloom → Add a friend:", "Mettez-le à jour (Tableau de bord → Extensions), ou collez ce code dans Bloom → Ajouter un ami :"),
+        ["JoinMissingTitle"] = ("Bloom isn't installed on this server yet", "Bloom n'est pas encore installé sur ce serveur"),
+        ["JoinMissingStep1"] = ("In Jellyfin, open Dashboard → Plugins → Manage Repositories and add this repository:", "Dans Jellyfin, ouvrez Tableau de bord → Extensions → Gérer les dépôts et ajoutez ce dépôt :"),
+        ["JoinMissingStep2"] = ("Install Bloom from the catalog, then restart Jellyfin.", "Installez Bloom depuis le catalogue, puis redémarrez Jellyfin."),
+        ["JoinMissingStep3"] = ("Come back to this page and click Continue.", "Revenez sur cette page et cliquez sur Continuer."),
+        ["JoinCopy"] = ("Copy", "Copier"),
+        ["JoinCopied"] = ("Copied", "Copié"),
+        ["JoinUnsureTitle"] = ("This page couldn't check {0}", "Cette page n'a pas pu vérifier {0}"),
+        ["JoinUnsureText"] = ("That's expected if your server is on your home network or uses http. Make sure it's really your Jellyfin's address: the invite is handed to it.", "C'est normal si votre serveur est sur votre réseau local ou en http. Vérifiez que c'est bien l'adresse de votre Jellyfin : l'invitation lui est confiée."),
+        ["JoinOpenAnyway"] = ("It's my Jellyfin, open it", "C'est mon Jellyfin, l'ouvrir"),
+        ["JoinExpires"] = ("This invite works once, until {0}.", "Cette invitation ne sert qu'une fois, jusqu'au {0}."),
+        ["JoinPasteHint"] = ("Already have Bloom? You can also paste the link of this page in Bloom → Add a friend.", "Vous avez déjà Bloom ? Vous pouvez aussi coller le lien de cette page dans Bloom → Ajouter un ami."),
+        ["JoinGonePageTitle"] = ("Invite no longer valid", "Invitation plus valable"),
+        ["JoinGoneTitle"] = ("This invite is no longer valid", "Cette invitation n'est plus valable"),
+        ["JoinGoneText"] = ("It has already been used, or it has expired. Ask {0} for a new link.", "Elle a déjà servi, ou elle a expiré. Demandez un nouveau lien à {0}."),
+        ["JoinRepositoryLabel"] = ("Bloom's repository address", "Adresse du dépôt de Bloom"),
+        ["JoinFooter"] = ("Bloom shares Jellyfin libraries between friends.", "Bloom partage des bibliothèques Jellyfin entre amis."),
 
         // Jellyfin.
         ["PluginDescription"] = ("Share your libraries with your friends' Jellyfin servers: their movies and shows appear in your libraries and play from their server.", "Fédération entre serveurs Jellyfin amis : partagez vos bibliothèques, les films de vos amis apparaissent chez vous et sont lus depuis leur serveur."),
@@ -145,6 +179,27 @@ public static class Text
     {
         var previous = RequestLanguage.Value;
         RequestLanguage.Value = null;
+        try
+        {
+            return Get(key, args);
+        }
+        finally
+        {
+            RequestLanguage.Value = previous;
+        }
+    }
+
+    /// <summary>
+    /// Gets a text in a given language, whatever the request's (pages Bloom serves itself, outside the dashboard).
+    /// </summary>
+    /// <param name="language">Language tag ("fr", "en-US"…), or null for the server's.</param>
+    /// <param name="key">Key.</param>
+    /// <param name="args">Values for the placeholders.</param>
+    /// <returns>The text.</returns>
+    public static string GetIn(string? language, string key, params object?[] args)
+    {
+        var previous = RequestLanguage.Value;
+        RequestLanguage.Value = language;
         try
         {
             return Get(key, args);

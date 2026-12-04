@@ -1,0 +1,332 @@
+<!doctype html>
+<html lang="{{Lang}}">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<meta name="color-scheme" content="dark">
+<title>{{PageTitle}}</title>
+<style>
+  /* Jellyfin's web client, dark theme: same font, sizes, colors, fields and buttons as its login page. */
+  * { box-sizing: border-box; }
+  html {
+    font-size: 93%; line-height: 1.35; -webkit-text-size-adjust: 100%; text-size-adjust: 100%;
+    -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility;
+    font-family: "Noto Sans", "Noto Sans HK", "Noto Sans JP", "Noto Sans KR", "Noto Sans SC", "Noto Sans TC", sans-serif;
+    background-color: #101010; color: rgba(255, 255, 255, .7);
+  }
+  @media (max-width: 50em) { html { font-size: 90%; } }
+  body { margin: 0; min-height: 100vh; background-color: #101010; }
+  [hidden] { display: none !important; }
+
+  .appbar { display: flex; align-items: center; height: 48px; padding: 0 3.3%; }
+  .server {
+    display: inline-flex; align-items: center; min-width: 0; padding: 8px 11px; border-radius: 4px;
+    color: #fff; font-weight: 700; line-height: 1.75;
+  }
+  .server img { width: 1.85em; height: 1.85em; margin: 0 8px 0 -4px; flex: none; }
+  .server span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+  .page { padding: 4.5em 3.3% 5em; }
+  .content { max-width: 54em; margin: 0 auto; }
+  h1 { font-size: 1.8em; font-weight: 400; margin: .67em 0; text-align: center; overflow-wrap: anywhere; }
+  h2 { font-size: 1.17em; font-weight: 400; margin: 1.8em 0 .5em; overflow-wrap: anywhere; }
+  p { margin: 0 0 1em; }
+  .fieldDescription { padding-left: .15em; margin: .25em 0 0; }
+  .lead { margin-bottom: 1.8em; }
+
+  .paperList { margin: .5em auto 1.8em; background-color: #202020; border-radius: .2em; }
+  .listItem { display: flex; align-items: center; padding: 0 .75em; }
+  .listItem + .listItem { border-top: .1em solid rgba(255, 255, 255, .12); }
+  .listItemIcon {
+    flex: none; width: 1em; height: 1em; box-sizing: content-box; padding: .5em; font-size: 143%;
+    background-color: #00a4dc; color: #fff; border-radius: 100em;
+  }
+  .listItemIcon svg { display: block; width: 100%; height: 100%; fill: currentColor; }
+  .listItemBody { flex: 1; min-width: 0; padding: .85em .75em; }
+  .listItemBodyText { margin: 0; padding: .1em 0; overflow-wrap: anywhere; }
+  .nothing { padding: .85em .75em; margin: 0; }
+
+  .inputContainer { margin-bottom: 1.8em; }
+  .inputLabel { display: inline-block; margin-bottom: .25em; }
+  .inputContainer:focus-within .inputLabel { color: #00a4dc; }
+  .emby-input {
+    display: block; width: 100%; margin: 0; padding: .4em .25em; font-family: inherit; font-size: 110%; font-weight: inherit;
+    color: inherit; background: rgba(255, 255, 255, .09); border: .16em solid rgba(255, 255, 255, .09); border-radius: .2em;
+    outline: none;
+  }
+  .emby-input:focus { border-color: #00a4dc; }
+  .emby-input::placeholder { color: rgba(255, 255, 255, .5); }
+  textarea.emby-input { resize: none; word-break: break-all; }
+
+  .emby-button {
+    display: inline-flex; align-items: center; justify-content: center; margin: .3em 0; padding: .9em 1em; border: 0;
+    border-radius: .2em; font-family: inherit; font-size: inherit; font-weight: 600; line-height: 1.35; cursor: pointer;
+    transition: .2s; -webkit-tap-highlight-color: transparent; outline: none;
+  }
+  .emby-button.block { display: flex; width: 100%; margin: .25em 0; }
+  .raised { background: #424242; color: rgba(255, 255, 255, .7); }
+  .raised:hover { background: #616161; }
+  .raised:focus-visible { background: #00a4dc; }
+  .button-submit { background: #00a4dc; color: rgba(0, 0, 0, .87); }
+  .button-submit:hover { background: #00729a; }
+  .button-submit:focus-visible { background: #00a4dc; }
+  .emby-button[disabled] { cursor: progress; opacity: .6; }
+
+  .status { display: flex; align-items: center; gap: .6em; min-height: 1.35em; margin: 1em 0 0; }
+  .status.error { color: #d15353; }
+  .spinner {
+    flex: none; width: 1.2em; height: 1.2em; border-radius: 50%;
+    border: .2em solid rgba(0, 164, 220, .25); border-top-color: #00a4dc; animation: spin .9s linear infinite;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  @media (prefers-reduced-motion: reduce) { .spinner { animation-duration: 2.7s; } .emby-button { transition: none; } }
+
+  .notice { margin: 1.8em 0 0; padding: .5em 1em 1em; background-color: #202020; border-radius: .2em; }
+  .notice h2 { margin-top: .6em; }
+  .notice .inputContainer { margin: .8em 0 0; }
+  .notice ol { margin: 0; padding-left: 1.4em; }
+  .notice li + li { margin-top: .8em; }
+
+  .footer { margin-top: 2.7em; }
+  .footer .fieldDescription + .fieldDescription { margin-top: .3em; }
+  .gone p { text-align: center; }
+</style>
+<style id="fonts">{{FontFaces}}</style>
+</head>
+<body>
+<header class="appbar"><span class="server">{{Logo}}<span>{{ServerName}}</span></span></header>
+<!--valid-->
+<main class="page">
+<div class="content">
+  <h1>{{Title}}</h1>
+  <p class="lead">{{Lead}}</p>
+
+  <h2>{{SharesTitle}}</h2>
+  <div class="paperList">{{Libraries}}</div>
+
+  <form id="join" novalidate>
+    <div class="inputContainer">
+      <label class="inputLabel" for="server">{{AddressLabel}}</label>
+      <input class="emby-input" id="server" name="server" type="url" inputmode="url" autocomplete="url" autocapitalize="off" spellcheck="false" placeholder="{{AddressPlaceholder}}" required>
+      <div class="fieldDescription">{{AdminHint}}</div>
+    </div>
+    <button class="emby-button raised button-submit block" id="go" type="submit">{{Continue}}</button>
+    <p class="status" id="status" role="status" aria-live="polite"></p>
+  </form>
+
+  <section class="notice" id="unsure" hidden aria-labelledby="unsure-title">
+    <h2 id="unsure-title"></h2>
+    <p>{{UnsureText}}</p>
+    <button class="emby-button raised" id="anyway" type="button">{{OpenAnyway}}</button>
+  </section>
+
+  <section class="notice" id="old" hidden aria-labelledby="old-title">
+    <h2 id="old-title"></h2>
+    <p>{{OldText}}</p>
+    <div class="inputContainer">
+      <textarea class="emby-input" id="legacy" rows="4" readonly aria-labelledby="old-title">{{Legacy}}</textarea>
+      <button class="emby-button raised" type="button" data-copy="legacy">{{Copy}}</button>
+    </div>
+  </section>
+
+  <section class="notice" id="missing" hidden aria-labelledby="missing-title">
+    <h2 id="missing-title">{{MissingTitle}}</h2>
+    <ol>
+      <li>{{MissingStep1}}
+        <div class="inputContainer">
+          <input class="emby-input" id="repo" type="text" readonly aria-label="{{RepositoryLabel}}" value="https://github.com/qberal/jellyfin-plugin-bloom/releases/latest/download/manifest.json">
+          <button class="emby-button raised" type="button" data-copy="repo">{{Copy}}</button>
+        </div>
+      </li>
+      <li>{{MissingStep2}}</li>
+      <li>{{MissingStep3}}</li>
+    </ol>
+  </section>
+
+  <div class="footer">
+    <p class="fieldDescription">{{Expires}}</p>
+    <p class="fieldDescription">{{PasteHint}}</p>
+  </div>
+</div>
+</main>
+<script id="bloom-data" type="application/json">{{Data}}</script>
+<script>
+(function () {
+  var data = JSON.parse(document.getElementById('bloom-data').textContent);
+  var t = data.t;
+  var form = document.getElementById('join');
+  var input = document.getElementById('server');
+  var button = document.getElementById('go');
+  var status = document.getElementById('status');
+  var panels = { old: document.getElementById('old'), missing: document.getElementById('missing'), unsure: document.getElementById('unsure') };
+  var unchecked = null;
+
+  var logo = document.querySelector('.server img');
+  if (logo) {
+    var noLogo = function () { logo.hidden = true; };
+    logo.addEventListener('error', noLogo);
+    if (logo.complete && !logo.naturalWidth) noLogo();
+  }
+  var KEY = 'bloom-server';
+
+  try { input.value = localStorage.getItem(KEY) || ''; } catch (e) { /* storage blocked */ }
+
+  // The expiry, in the visitor's time zone.
+  var when = document.querySelector('time[datetime]');
+  if (when) {
+    try { when.textContent = new Date(when.getAttribute('datetime')).toLocaleDateString(data.lang, { day: 'numeric', month: 'long' }); } catch (e) { /* keep the server's */ }
+  }
+
+  function say(text, kind) {
+    status.className = 'status' + (kind === 'error' ? ' error' : '');
+    status.textContent = '';
+    if (kind === 'busy') {
+      var spin = document.createElement('span');
+      spin.className = 'spinner';
+      spin.setAttribute('aria-hidden', 'true');
+      status.appendChild(spin);
+    }
+    status.appendChild(document.createTextNode(text || ''));
+  }
+
+  // "jellyfin.example.com", "192.168.1.10:8096", or the address of a Jellyfin page → the server's possible base
+  // URLs, most likely first. Without a scheme, both: https first, or http first on the home network.
+  function candidates(value) {
+    value = value.trim();
+    if (!value) return [];
+    var schemes = [''];
+    if (!/^https?:\/\//i.test(value)) {
+      var local = /^(localhost|\d{1,3}(\.\d{1,3}){3}|\[[0-9a-f:]+\])(:\d+)?(\/|$)/i.test(value) || /:8096(\/|$)/.test(value);
+      schemes = local ? ['http://', 'https://'] : ['https://', 'http://'];
+    }
+    var bases = [];
+    schemes.forEach(function (scheme) {
+      var url;
+      try { url = new URL(scheme + value); } catch (e) { return; }
+      if (!/^https?:$/.test(url.protocol) || !url.hostname) return;
+      var path = url.pathname.replace(/\/+$/, '').replace(/\/web(\/index\.html)?$/i, '');
+      bases.push(url.origin + path);
+    });
+    return bases;
+  }
+
+  function sameServer(a, b) {
+    return a.replace(/\/+$/, '').toLowerCase() === b.replace(/\/+$/, '').toLowerCase();
+  }
+
+  function timed(url) {
+    var controller = window.AbortController ? new AbortController() : null;
+    var timer = setTimeout(function () { if (controller) controller.abort(); }, 8000);
+    return fetch(url, { mode: 'cors', credentials: 'omit', cache: 'no-store', signal: controller ? controller.signal : undefined })
+      .finally(function () { clearTimeout(timer); });
+  }
+
+  // What answers at that address: Bloom (and its version), Jellyfin without Bloom, or nothing this page can see
+  // (a server on the home network, an http address from this https page…).
+  async function probe(base) {
+    try {
+      var res = await timed(base + '/Bloom/Peer/Info');
+      if (res.ok) {
+        var info = await res.json();
+        return { kind: 'bloom', links: info.InviteLinks === true, version: String(info.Version || '?') };
+      }
+      if (res.status === 404) {
+        var jellyfin = await timed(base + '/System/Info/Public');
+        if (jellyfin.ok) return { kind: 'jellyfin' };
+      }
+    } catch (e) { /* unknown */ }
+    return { kind: 'unknown' };
+  }
+
+  function open(base) {
+    say(t.redirecting, 'busy');
+    location.href = base + '/web/#/configurationpage?name=Bloom&join=' + encodeURIComponent(data.link);
+  }
+
+  form.addEventListener('submit', async function (e) {
+    e.preventDefault();
+    panels.old.hidden = panels.missing.hidden = panels.unsure.hidden = true;
+    var bases = candidates(input.value);
+    if (!bases.length) {
+      say(t.invalidAddress, 'error');
+      input.focus();
+      return;
+    }
+    if (bases.some(function (b) { return sameServer(b, data.self) || sameServer(b, location.origin); })) {
+      say(t.ownServer, 'error');
+      input.focus();
+      return;
+    }
+
+    button.disabled = true;
+    say(t.checking, 'busy');
+    var base = bases[0];
+    var found = { kind: 'unknown' };
+    for (var i = 0; i < bases.length; i++) {
+      var result = await probe(bases[i]);
+      if (result.kind !== 'unknown') {
+        base = bases[i];
+        found = result;
+        break;
+      }
+    }
+    button.disabled = false;
+    try { localStorage.setItem(KEY, base); } catch (err) { /* storage blocked */ }
+
+    if (found.kind === 'bloom' && !found.links) {
+      say('');
+      document.getElementById('old-title').textContent = t.oldTitle.replace('{0}', found.version.replace(/(\.0)+$/, ''));
+      panels.old.hidden = false;
+    } else if (found.kind === 'jellyfin') {
+      say('');
+      panels.missing.hidden = false;
+    } else if (found.kind === 'unknown') {
+      // Nothing this page could see answered (home network, http, a typo…): the link, with its token, only goes
+      // there once the visitor confirms the address.
+      say('');
+      unchecked = base;
+      document.getElementById('unsure-title').textContent = t.unsureTitle.replace('{0}', base);
+      panels.unsure.hidden = false;
+    } else {
+      open(base);
+    }
+  });
+
+  input.addEventListener('input', function () { panels.unsure.hidden = true; unchecked = null; });
+  document.getElementById('anyway').addEventListener('click', function () {
+    if (unchecked) open(unchecked);
+  });
+
+  Array.prototype.forEach.call(document.querySelectorAll('[data-copy]'), function (copyButton) {
+    copyButton.addEventListener('click', function () {
+      var field = document.getElementById(copyButton.getAttribute('data-copy'));
+      var label = copyButton.textContent;
+      var done = function () {
+        copyButton.textContent = t.copied;
+        setTimeout(function () { copyButton.textContent = label; }, 1600);
+      };
+      field.focus();
+      field.select();
+      if (navigator.clipboard && window.isSecureContext) {
+        navigator.clipboard.writeText(field.value).then(done, function () {});
+      } else {
+        try { if (document.execCommand('copy')) done(); } catch (err) { /* selected: the visitor can copy it */ }
+      }
+    });
+  });
+})();
+</script>
+<!--/valid-->
+<!--gone-->
+<main class="page gone">
+<div class="content">
+  <h1>{{GoneTitle}}</h1>
+  <p>{{GoneText}}</p>
+  <p class="fieldDescription">{{Footer}}</p>
+</div>
+</main>
+<!--/gone-->
+</body>
+</html>

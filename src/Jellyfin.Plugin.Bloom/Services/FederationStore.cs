@@ -105,6 +105,33 @@ public sealed class FederationStore
     }
 
     /// <summary>
+    /// Finds a valid pending invite by the hash of its token (copy). Public pages call it: it copies that invite
+    /// only, never the whole state.
+    /// </summary>
+    /// <param name="tokenHash">Hash of the invite token (see <see cref="FedProtocol.HashSecret"/>).</param>
+    /// <returns>The invite, or null if unknown, used or expired.</returns>
+    public PendingInvite? FindInvite(string tokenHash)
+    {
+        lock (_lock)
+        {
+            var invite = _state.Invites.Find(i => string.Equals(i.TokenHash, tokenHash, StringComparison.Ordinal) && i.ExpiresUtc > DateTime.UtcNow);
+            return invite is null ? null : Clone(invite);
+        }
+    }
+
+    /// <summary>
+    /// Gets the public URL, as entered in the settings.
+    /// </summary>
+    /// <returns>The URL, or null.</returns>
+    public string? GetPublicUrl()
+    {
+        lock (_lock)
+        {
+            return _state.Settings.PublicUrl;
+        }
+    }
+
+    /// <summary>
     /// Finds a friend by id (copy).
     /// </summary>
     /// <param name="peerId">Server id.</param>

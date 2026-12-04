@@ -207,6 +207,55 @@ public sealed class PeerClient
     }
 
     /// <summary>
+    /// Reads what an invite link leads to on the inviter's server (unsigned: the caller checks the key against the
+    /// server id in the link).
+    /// </summary>
+    /// <param name="baseUrl">Inviter's address, from the link.</param>
+    /// <param name="code">Code, from the link.</param>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    /// <returns>The invite's details.</returns>
+    public async Task<InviteDetails> GetInviteAsync(string baseUrl, string code, CancellationToken cancellationToken)
+    {
+        var client = _httpClientFactory.CreateClient(HttpClientName);
+        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        timeout.CancelAfter(IdentityTimeout);
+        try
+        {
+            using var response = await client.GetAsync(Combine(baseUrl, "/Bloom/Peer/Invite/" + Uri.EscapeDataString(code)), HttpCompletionOption.ResponseHeadersRead, timeout.Token).ConfigureAwait(false);
+            if (response.StatusCode == HttpStatusCode.NotFound)
+            {
+                throw new FederationException("UnknownInvite");
+            }
+
+            if (!response.IsSuccessStatusCode)
+            {
+                throw new PeerRequestException(Text.Get("HttpError", (int)response.StatusCode), response.StatusCode);
+            }
+
+            if (response.Content.Headers.ContentLength > 64 * 1024)
+            {
+                throw new PeerRequestException(Text.Get("ResponseTooLarge"));
+            }
+
+            await response.Content.LoadIntoBufferAsync(64 * 1024, timeout.Token).ConfigureAwait(false);
+            return JsonSerializer.Deserialize<InviteDetails>(await response.Content.ReadAsByteArrayAsync(timeout.Token).ConfigureAwait(false), Json.Options)
+                ?? throw new PeerRequestException(Text.Get("EmptyResponse"));
+        }
+        catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
+        {
+            throw new PeerRequestException(Text.Get("Timeout", baseUrl));
+        }
+        catch (HttpRequestException ex)
+        {
+            throw new PeerRequestException(Text.Get("Unreachable", ex.Message), null, ex);
+        }
+        catch (JsonException ex)
+        {
+            throw new PeerRequestException(Text.Get("UnreadableResponse"), null, ex);
+        }
+    }
+
+    /// <summary>
     /// Wakes a friend's server up if it sleeps (any request starts it again), and waits until it answers.
     /// Unsigned: the endpoint does nothing, and friends with an older Bloom answer 404, which also means "up".
     /// </summary>

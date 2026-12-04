@@ -76,6 +76,38 @@ public sealed class PairResponse
     public string Url { get; set; } = string.Empty;
 }
 
+/// <summary>
+/// What an invite link leads to (unsigned): the friend's server reads it before pairing, and checks the key
+/// against the server id in the link.
+/// </summary>
+public sealed class InviteDetails
+{
+    /// <summary>Gets or sets the protocol version.</summary>
+    public int V { get; set; }
+
+    /// <summary>Gets or sets the inviter's display name.</summary>
+    public string Name { get; set; } = string.Empty;
+
+    /// <summary>Gets or sets the inviter's public key.</summary>
+    public string Key { get; set; } = string.Empty;
+
+    /// <summary>Gets or sets the expiry (unix seconds).</summary>
+    public long Exp { get; set; }
+
+    /// <summary>Gets or sets the libraries the invite shares.</summary>
+    public List<InviteLibrary> Libraries { get; set; } = [];
+}
+
+/// <summary>A library an invite shares.</summary>
+public sealed class InviteLibrary
+{
+    /// <summary>Gets or sets the name.</summary>
+    public string Name { get; set; } = string.Empty;
+
+    /// <summary>Gets or sets the type: "movies", "tvshows" or "mixed".</summary>
+    public string CollectionType { get; set; } = string.Empty;
+}
+
 /// <summary>Public information about a server.</summary>
 public sealed class ServerInfoResponse
 {
@@ -93,6 +125,9 @@ public sealed class ServerInfoResponse
 
     /// <summary>Gets or sets the protocol version.</summary>
     public int Protocol { get; set; }
+
+    /// <summary>Gets or sets a value indicating whether this Bloom reads invite links (0.4 and later).</summary>
+    public bool InviteLinks { get; set; }
 }
 
 /// <summary>Information a friend gets about us on each call (keeps names/URLs fresh).</summary>

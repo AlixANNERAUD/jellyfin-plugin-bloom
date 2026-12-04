@@ -425,24 +425,51 @@ def main():
     check(code == 401, "API d'admin refusée sans authentification")
     alice = SERVERS["alice"]
     code, res = request(alice["host"], "POST", "/Bloom/Admin/Invites/Inspect", {"Code": "nonsense"}, token=alice["token"])
-    check(code == 400 and res.get("error") == "Ce n'est pas un code d'invitation Bloom.", "les messages suivent la langue du serveur (français)")
+    check(code == 400 and res.get("error") == "Ce n'est pas un lien ou un code d'invitation Bloom.", "les messages suivent la langue du serveur (français)")
     code, res = request(alice["host"], "POST", "/Bloom/Admin/Invites/Inspect", {"Code": "nonsense"}, token=alice["token"], headers={"X-Bloom-Language": "en-US"})
-    check(code == 400 and res.get("error") == "This is not a Bloom invite code.", "… ou celle de la page qui les demande (anglais)")
+    check(code == 400 and res.get("error") == "This is not a Bloom invite link or code.", "… ou celle de la page qui les demande (anglais)")
 
     print("== Invitation d'Alice → Bob (échange de clés)")
     alice_libs = [l["Id"] for l in status["alice"]["ShareableLibraries"]]
     bob_libs = [l["Id"] for l in status["bob"]["ShareableLibraries"]]
     check(len(alice_libs) == 2 and len(bob_libs) == 2, "deux bibliothèques partageables de chaque côté")
     code, invite = api("alice", "POST", "/Bloom/Admin/Invites", {"SharedLibraryIds": alice_libs, "Label": "Bob"})
-    check(code == 200 and invite["Code"].startswith("bloom1:"), "Alice crée une invitation")
+    link = invite.get("Link", "") if isinstance(invite, dict) else ""
+    check(code == 200 and link.startswith(SERVERS["alice"]["internal"] + "/Bloom/Join/") and len(link.rsplit("/", 1)[1]) == 43,
+          f"Alice crée une invitation : un lien court ({len(link)} caractères)")
+    check(invite.get("Qr", "").startswith("<svg") and invite.get("Code", "").startswith("bloom1:"), "… avec son QR code, et le même en code bloom1: pour un Bloom plus ancien")
+    link_code = link.rsplit("/", 1)[1]
 
-    code, preview = api("bob", "POST", "/Bloom/Admin/Invites/Inspect", {"Code": invite["Code"]})
-    check(code == 200 and preview["Fingerprint"] == status["alice"]["Identity"]["Fingerprint"], "Bob voit l'empreinte d'Alice avant d'accepter")
+    code, page, headers = request(link, "GET", "", raw=True, headers={"Accept-Language": "fr-FR,fr;q=0.9,en;q=0.5"})
+    page = page.decode()
+    check(code == 200 and "Alice vous invite" in page and "Films" in page and "Séries" in page, "le lien ouvre une page d'invitation (en français pour un navigateur français)")
+    csp = headers.get("Content-Security-Policy", "")
+    check("default-src 'none'" in csp and "script-src 'sha256-" in csp and "unsafe-inline" not in csp and "frame-ancestors 'none'" in csp,
+          "… protégée : seuls son script et son style s'exécutent (CSP par empreinte), pas d'iframe")
+    check(headers.get("Referrer-Policy") == "no-referrer" and headers.get("Cache-Control") == "no-store" and headers.get("X-Frame-Options") == "DENY",
+          "… et le lien ne fuit ni par le Referer ni par un cache")
+    _, page_evil, _ = request(SERVERS["alice"]["host"], "GET", "/Bloom/Join/" + link_code, raw=True, headers={"Host": "evil.example"})
+    check("evil.example" not in page_evil.decode(), "… et le lien qu'elle transmet vient de l'URL publique, pas de l'en-tête Host")
+    check(invite["Code"] in page, "… qui donne le code bloom1: à un ami dont le Bloom est trop ancien")
+    check('id="anyway"' in page and "C&#x27;est mon Jellyfin" in page and "unsureTitle" in page,
+          "… et qui demande confirmation avant de confier le lien à une adresse qu'elle n'a pas pu vérifier")
+    code, page, _ = request(link, "GET", "", raw=True, headers={"Accept-Language": "en-US,en;q=0.9"})
+    check(code == 200 and "Alice invites you" in page.decode(), "… ou en anglais")
+    code, page, _ = request(SERVERS["alice"]["host"], "GET", "/Bloom/Join/" + link_code[:-1] + ("A" if link_code[-1] != "A" else "B"), raw=True)
+    check(code == 404 and ("no longer valid" in page.decode() or "plus valable" in page.decode()), "un lien inconnu ouvre une page « invitation plus valable »")
 
-    code, accepted = api("bob", "POST", "/Bloom/Admin/Invites/Accept", {"Code": invite["Code"], "SharedLibraryIds": bob_libs})
-    check(code == 200 and accepted["Name"] == "Alice", f"Bob accepte → ami « {accepted.get('Name') if isinstance(accepted, dict) else accepted} »")
-    code, again = api("bob", "POST", "/Bloom/Admin/Invites/Accept", {"Code": invite["Code"], "SharedLibraryIds": bob_libs})
+    code, preview = api("bob", "POST", "/Bloom/Admin/Invites/Inspect", {"Code": link})
+    check(code == 200 and preview["Fingerprint"] == status["alice"]["Identity"]["Fingerprint"], "Bob lit le lien : la clé d'Alice correspond à l'identifiant du lien")
+    check(sorted(l["Name"] for l in preview.get("Libraries") or []) == ["Films", "Séries"], "… et voit ce qu'Alice lui partage avant d'accepter")
+
+    code, accepted = api("bob", "POST", "/Bloom/Admin/Invites/Accept", {"Code": link, "SharedLibraryIds": bob_libs})
+    check(code == 200 and accepted["Name"] == "Alice", f"Bob accepte le lien → ami « {accepted.get('Name') if isinstance(accepted, dict) else accepted} »")
+    code, again = api("bob", "POST", "/Bloom/Admin/Invites/Accept", {"Code": link, "SharedLibraryIds": bob_libs})
     check(code == 400, "une invitation ne sert qu'une fois")
+    code, again = api("bob", "POST", "/Bloom/Admin/Invites/Accept", {"Code": invite["Code"], "SharedLibraryIds": bob_libs})
+    check(code == 400, "… même sous sa forme bloom1:")
+    code, page, _ = request(link, "GET", "", raw=True, headers={"Accept-Language": "fr"})
+    check(code == 404 and "plus valable" in page.decode(), "le lien utilisé ouvre la page « invitation plus valable »")
 
     _, st_alice = api("alice", "GET", "/Bloom/Admin/Status")
     _, st_bob = api("bob", "GET", "/Bloom/Admin/Status")
@@ -806,6 +833,32 @@ def main():
     _, versions = episode_sources("bob", 1, 3)
     check(len(versions) == 1 and versions[0]["Protocol"] == "File", "… et son S01E03 n'a plus que sa version")
     check(titles("alice", "Movie") == ["Deux Versions", "Film en Commun", "Le Grand Test"], "chez Alice, le film de Bob a disparu")
+
+    print("== Amis à nouveau, avec le code bloom1: d'un Bloom plus ancien")
+    code, _ = api("bob", "DELETE", f"/Bloom/Admin/Peers/{alice_id}")
+    check(code == 204, "Bob retire Alice à son tour")
+    code, invite = api("alice", "POST", "/Bloom/Admin/Invites", {"SharedLibraryIds": [], "Label": "Bob"})
+    code, preview = api("bob", "POST", "/Bloom/Admin/Invites/Inspect", {"Code": invite["Code"]})
+    check(code == 200 and preview["Fingerprint"] == status["alice"]["Identity"]["Fingerprint"] and preview.get("Libraries") is None,
+          "Bob lit le code bloom1: (la clé est dedans, pas la liste des bibliothèques)")
+    code, accepted = api("bob", "POST", "/Bloom/Admin/Invites/Accept", {"Code": invite["Code"], "SharedLibraryIds": []})
+    check(code == 200 and isinstance(accepted, dict) and accepted.get("Name") == "Alice", "Bob accepte le code bloom1: → amis à nouveau")
+    code, _, _ = request(invite["Link"], "GET", "", raw=True)
+    check(code == 404, "… et le lien de la même invitation ne sert plus")
+
+    print("== La page d'invitation n'exécute rien de ce qu'on y glisse")
+    evil = "Alice <img src=x onerror=alert(1)>\"'</script><script>alert(2)</script>"
+    code, _ = api("alice", "POST", "/Bloom/Admin/Settings", {"PublicUrl": SERVERS["alice"]["internal"], "ServerName": evil, "SkipOwnedItems": True, "NotifyPeersOnChange": True})
+    _, invite = api("alice", "POST", "/Bloom/Admin/Invites", {"SharedLibraryIds": alice_libs})
+    code, page, _ = request(invite["Link"], "GET", "", raw=True, headers={"Accept-Language": "fr"})
+    page = page.decode()
+    check(code == 200 and "<img src=x" not in page and "<script>alert(2)" not in page and page.count("</script>") == 2,
+          "un nom de serveur piégé reste du texte (HTML)")
+    check("&lt;img src=x onerror=alert(1)&gt;" in page and "\\u003Cimg" in page, "… et dans les données du script (JSON)")
+    _, page_gone, _ = request(SERVERS["alice"]["host"], "GET", "/Bloom/Join/" + link_code, raw=True)
+    check("<img src=x" not in page_gone.decode(), "… y compris sur la page « invitation plus valable »")
+    code, _ = api("alice", "POST", "/Bloom/Admin/Settings", {"PublicUrl": SERVERS["alice"]["internal"], "ServerName": "Alice", "SkipOwnedItems": True, "NotifyPeersOnChange": True})
+    check(code == 204, "Alice reprend son nom")
 
     print()
     if FAILURES:

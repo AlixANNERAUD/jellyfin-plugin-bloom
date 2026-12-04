@@ -49,6 +49,17 @@
                 #BloomPage .bloom-stat-total { font-size: 2.1em; font-weight: 600; line-height: 1.15; margin: .05em 0 .3em; font-variant-numeric: tabular-nums; }
                 #BloomPage .bloom-stat-line { font-size: .92em; line-height: 1.5; }
                 #BloomPage .bloom-stat-friends { opacity: .7; font-size: .85em; margin-top: .35em; }
+                #BloomPage .bloom-invite { display: flex; flex-wrap: wrap; gap: 1.2em 1.8em; align-items: flex-start; }
+                #BloomPage .bloom-invite-main { flex: 1 1 300px; min-width: 0; }
+                #BloomPage .bloom-invite-main .inputContainer { margin-bottom: .5em; }
+                #BloomPage .bloom-invite-main .bloom-row { margin: .5em 0; }
+                #BloomPage .bloom-qr { flex: 0 0 auto; margin: 0; }
+                #BloomPage .bloom-qr svg { display: block; width: 172px; height: 172px; border-radius: .2em; }
+                #BloomPage .bloom-qr figcaption { margin-top: .45em; max-width: 172px; text-align: center; }
+                #BloomPage details.bloom-legacy { margin-top: 1.1em; }
+                #BloomPage details.bloom-legacy summary { cursor: pointer; }
+                #BloomPage details.bloom-legacy[open] summary { margin-bottom: .6em; }
+                #BloomPage .bloom-shares { margin: .3em 0 .9em; }
             </style>
 
             <div class="verticalSection">
@@ -90,12 +101,32 @@
                     <button is="emby-button" type="button" id="bloomCreateInvite" class="raised emby-button"><span data-i18n="createInvite"></span></button>
                     <div class="bloom-msg" id="bloomInviteMsg"></div>
                     <div id="bloomInviteResult" class="bloom-hidden">
-                        <p data-i18n="inviteCode"></p>
-                        <textarea class="bloom-code" id="bloomInviteCode" readonly></textarea>
-                        <div class="bloom-row" style="margin-top:.5em">
-                            <button is="emby-button" type="button" id="bloomCopyInvite" class="raised emby-button bloom-small"><span data-i18n="copy"></span></button>
-                            <span class="bloom-muted"><span data-i18n="theyWillSee"></span> <span class="bloom-fp" id="bloomInviteFp"></span></span>
+                        <div class="bloom-invite">
+                            <div class="bloom-invite-main">
+                                <div class="inputContainer">
+                                    <label class="inputLabel inputLabelUnfocused" for="bloomInviteLink" data-i18n="inviteLink"></label>
+                                    <input id="bloomInviteLink" type="text" is="emby-input" readonly />
+                                </div>
+                                <div class="bloom-row">
+                                    <button is="emby-button" type="button" id="bloomCopyInvite" class="raised button-submit emby-button bloom-small"><span data-i18n="copyLink"></span></button>
+                                    <button is="emby-button" type="button" id="bloomShareInvite" class="raised emby-button bloom-small bloom-hidden"><span data-i18n="share"></span></button>
+                                </div>
+                                <p class="bloom-muted" data-i18n="inviteLinkHelp"></p>
+                            </div>
+                            <figure class="bloom-qr" id="bloomInviteQr">
+                                <div id="bloomInviteQrSvg"></div>
+                                <figcaption class="bloom-muted" data-i18n="scanIt"></figcaption>
+                            </figure>
                         </div>
+                        <details class="bloom-legacy">
+                            <summary data-i18n="olderBloom"></summary>
+                            <p class="bloom-muted" data-i18n="olderBloomHelp"></p>
+                            <textarea class="bloom-code" id="bloomInviteCode" readonly></textarea>
+                            <div class="bloom-row" style="margin-top:.5em">
+                                <button is="emby-button" type="button" id="bloomCopyCode" class="raised emby-button bloom-small"><span data-i18n="copy"></span></button>
+                                <span class="bloom-muted"><span data-i18n="theyWillSee"></span> <span class="bloom-fp" id="bloomInviteFp"></span></span>
+                            </div>
+                        </details>
                     </div>
                     <p class="bloom-muted" id="bloomPendingInvites"></p>
                 </div>
@@ -103,13 +134,17 @@
                 <div class="bloom-card">
                     <h3 data-i18n="joinTitle"></h3>
                     <p class="bloom-muted" data-i18n="joinHelp"></p>
-                    <textarea class="bloom-code" id="bloomJoinCode" placeholder="bloom1:…"></textarea>
+                    <textarea class="bloom-code" id="bloomJoinCode" placeholder="https://…/Bloom/Join/…"></textarea>
                     <div style="margin-top:.6em">
                         <button is="emby-button" type="button" id="bloomInspect" class="raised emby-button"><span data-i18n="inspect"></span></button>
                     </div>
                     <div class="bloom-msg" id="bloomJoinMsg"></div>
                     <div id="bloomJoinPreview" class="bloom-hidden">
                         <p><span data-i18n="inviteFrom"></span> <strong id="bloomJoinName"></strong> (<span id="bloomJoinUrl"></span>)</p>
+                        <div id="bloomJoinShares" class="bloom-hidden">
+                            <p id="bloomJoinSharesTitle"></p>
+                            <div class="bloom-shares" id="bloomJoinSharesList"></div>
+                        </div>
                         <p><span data-i18n="announcedFingerprint"></span> <span class="bloom-fp" id="bloomJoinFp"></span></p>
                         <p class="bloom-muted" data-i18n="compareFingerprint"></p>
                         <p data-i18n="shareBack"></p>
@@ -340,10 +375,18 @@
                     save: 'Save',
                     saved: 'Saved.',
                     inviteTitle: 'Invite a friend',
-                    inviteHelp: 'Choose what you share with them, create the invite and send them the code through a channel you trust (Signal, WhatsApp…). The code is valid for 7 days and works once.',
+                    inviteHelp: 'Choose what you share with them, create the invite and send them the link through a channel you trust (Signal, WhatsApp…). It is valid for 7 days and works once.',
                     inviteFor: 'For whom? (optional, to keep track)',
                     createInvite: 'Create an invite',
-                    inviteCode: 'Code to send to your friend:',
+                    inviteLink: 'Link to send to your friend',
+                    copyLink: 'Copy the link',
+                    share: 'Share…',
+                    shareText: '{0} invites you to share your Jellyfin libraries with Bloom.',
+                    linkCopied: 'Link copied.',
+                    inviteLinkHelp: 'Your friend opens it, enters the address of their Jellyfin, and lands on their Bloom page with your invite ready.',
+                    scanIt: 'Or scan it with a phone.',
+                    olderBloom: 'Is your friend\'s Bloom older than 0.4?',
+                    olderBloomHelp: 'Send them this code instead: it is the same invite. They paste it in Bloom → Add a friend.',
                     copy: 'Copy',
                     theyWillSee: 'They will see your fingerprint:',
                     inviteCreated: 'Invite created, valid until {0}.',
@@ -353,11 +396,14 @@
                     pendingInvite: '{0} (expires {1})',
                     unnamed: 'unnamed',
                     joinTitle: 'Join a friend',
-                    joinHelp: 'Paste the invite code you received.',
+                    joinHelp: 'Paste the invite link you received (or the bloom1: code of an older Bloom).',
+                    checkingInvite: 'Checking the invite with your friend\'s server…',
+                    theyShare: '{0} shares with you:',
+                    theyShareNothing: '{0} shares nothing with you for now.',
                     inspect: 'Check the invite',
                     inviteFrom: 'Invite from',
                     announcedFingerprint: 'Announced fingerprint:',
-                    compareFingerprint: 'Ask your friend to read you the fingerprint shown on their Bloom page: it must be identical.',
+                    compareFingerprint: 'To be sure nobody changed the invite on the way, your friend can read you the fingerprint shown on their Bloom page (This server tab): it must be identical.',
                     shareBack: 'What you share in return:',
                     becomeFriends: 'Become friends',
                     ownInvite: 'This is your own invite: send it to your friend.',
@@ -501,10 +547,18 @@
                     save: 'Enregistrer',
                     saved: 'Enregistré.',
                     inviteTitle: 'Inviter un ami',
-                    inviteHelp: 'Choisissez ce que vous partagez avec lui, créez l\'invitation et envoyez-lui le code par un canal de confiance (Signal, WhatsApp…). Le code est valable 7 jours et ne sert qu\'une fois.',
+                    inviteHelp: 'Choisissez ce que vous partagez avec lui, créez l\'invitation et envoyez-lui le lien par un canal de confiance (Signal, WhatsApp…). Il est valable 7 jours et ne sert qu\'une fois.',
                     inviteFor: 'Pour qui ? (facultatif, pour vous y retrouver)',
                     createInvite: 'Créer une invitation',
-                    inviteCode: 'Code à envoyer à votre ami :',
+                    inviteLink: 'Lien à envoyer à votre ami',
+                    copyLink: 'Copier le lien',
+                    share: 'Partager…',
+                    shareText: '{0} vous invite à partager vos bibliothèques Jellyfin avec Bloom.',
+                    linkCopied: 'Lien copié.',
+                    inviteLinkHelp: 'Votre ami l\'ouvre, indique l\'adresse de son Jellyfin et arrive sur sa page Bloom avec votre invitation prête.',
+                    scanIt: 'Ou scannez-le avec un téléphone.',
+                    olderBloom: 'Le Bloom de votre ami est antérieur à la 0.4 ?',
+                    olderBloomHelp: 'Envoyez-lui plutôt ce code : c\'est la même invitation. Il le colle dans Bloom → Ajouter un ami.',
                     copy: 'Copier',
                     theyWillSee: 'Il verra votre empreinte :',
                     inviteCreated: 'Invitation créée, valable jusqu\'au {0}.',
@@ -514,11 +568,14 @@
                     pendingInvite: '{0} (expire le {1})',
                     unnamed: 'sans nom',
                     joinTitle: 'Rejoindre un ami',
-                    joinHelp: 'Collez le code d\'invitation reçu.',
+                    joinHelp: 'Collez le lien d\'invitation reçu (ou le code bloom1: d\'un Bloom plus ancien).',
+                    checkingInvite: 'Vérification de l\'invitation auprès du serveur de votre ami…',
+                    theyShare: '{0} partage avec vous :',
+                    theyShareNothing: '{0} ne partage rien avec vous pour l\'instant.',
                     inspect: 'Vérifier l\'invitation',
                     inviteFrom: 'Invitation de',
                     announcedFingerprint: 'Empreinte annoncée :',
-                    compareFingerprint: 'Demandez à votre ami de vous lire l\'empreinte affichée sur sa page Bloom : elle doit être identique.',
+                    compareFingerprint: 'Pour être sûr que personne n\'a modifié l\'invitation en route, votre ami peut vous lire l\'empreinte affichée sur sa page Bloom (onglet Ce serveur) : elle doit être identique.',
                     shareBack: 'Ce que vous partagez en retour :',
                     becomeFriends: 'Devenir amis',
                     ownInvite: 'C\'est votre propre invitation : envoyez-la à votre ami.',
@@ -1056,6 +1113,7 @@
                     } else {
                         renderStatus();
                         loadSummary();
+                        openJoinFromAddress();
                     }
                 } catch (e) {
                     $('#bloomPeers').innerHTML = '<p class="bloom-msg error">' + esc(e.message) + '</p>';
@@ -1159,7 +1217,12 @@
                 message(msg, '');
                 try {
                     var res = await call('POST', 'Invites', { SharedLibraryIds: checkedLibs($('#bloomInviteLibs')), Label: $('#bloomInviteLabel').value.trim() || null });
+                    $('#bloomInviteLink').value = res.Link;
                     $('#bloomInviteCode').value = res.Code;
+                    // The QR code is SVG drawn by our own server from the link.
+                    $('#bloomInviteQrSvg').innerHTML = res.Qr || '';
+                    $('#bloomInviteQr').classList.toggle('bloom-hidden', !res.Qr);
+                    $('#bloomShareInvite').classList.toggle('bloom-hidden', !navigator.share);
                     $('#bloomInviteResult').classList.remove('bloom-hidden');
                     message(msg, t('inviteCreated', fmtDate(res.ExpiresUtc)), 'success');
                     await load();
@@ -1168,34 +1231,77 @@
                 }
             });
 
-            $('#bloomCopyInvite').addEventListener('click', function () {
-                var area = $('#bloomInviteCode');
-                area.select();
-                var done = function () { message($('#bloomInviteMsg'), t('codeCopied'), 'success'); };
+            function copyField(field, doneKey) {
+                field.select();
+                var done = function () { message($('#bloomInviteMsg'), t(doneKey), 'success'); };
                 if (navigator.clipboard && window.isSecureContext) {
-                    navigator.clipboard.writeText(area.value).then(done, function () { document.execCommand('copy'); done(); });
+                    navigator.clipboard.writeText(field.value).then(done, function () { document.execCommand('copy'); done(); });
                 } else {
                     document.execCommand('copy');
                     done();
                 }
+            }
+
+            $('#bloomCopyInvite').addEventListener('click', function () { copyField($('#bloomInviteLink'), 'linkCopied'); });
+            $('#bloomCopyCode').addEventListener('click', function () { copyField($('#bloomInviteCode'), 'codeCopied'); });
+
+            $('#bloomShareInvite').addEventListener('click', function () {
+                var name = (state && (state.Settings.ServerName || state.Identity.Name)) || 'Bloom';
+                navigator.share({ title: 'Bloom', text: t('shareText', name), url: $('#bloomInviteLink').value })
+                    .catch(function () { /* closed by the user */ });
             });
 
             $('#bloomInspect').addEventListener('click', async function () {
                 var msg = $('#bloomJoinMsg');
-                message(msg, '');
+                var button = this;
+                message(msg, t('checkingInvite'));
                 $('#bloomJoinPreview').classList.add('bloom-hidden');
+                button.disabled = true;
                 try {
                     var info = await call('POST', 'Invites/Inspect', { Code: $('#bloomJoinCode').value.trim() });
                     if (info.IsSelf) throw new Error(t('ownInvite'));
                     if (info.AlreadyFriend) throw new Error(t('alreadyFriend', info.Name));
+                    message(msg, '');
                     $('#bloomJoinName').textContent = info.Name;
                     $('#bloomJoinUrl').textContent = info.Url;
                     $('#bloomJoinFp').textContent = info.Fingerprint;
+                    // What they share: known for links (their server says it), not for bloom1: codes.
+                    var libs = info.Libraries;
+                    $('#bloomJoinShares').classList.toggle('bloom-hidden', !libs);
+                    if (libs) {
+                        $('#bloomJoinSharesTitle').textContent = t(libs.length ? 'theyShare' : 'theyShareNothing', info.Name);
+                        $('#bloomJoinSharesList').innerHTML = libs.map(function (lib) {
+                            return '<div><strong>' + esc(lib.Name) + '</strong> <span class="bloom-muted">' + esc(typeLabel(lib.CollectionType)) + '</span></div>';
+                        }).join('');
+                    }
                     $('#bloomJoinPreview').classList.remove('bloom-hidden');
                 } catch (err) {
                     message(msg, err.message, 'error');
+                } finally {
+                    button.disabled = false;
                 }
             });
+
+            // An invite link opened from the friend's page lands here with ?join=<link>: fill it in once and check it.
+            var openedJoin = null;
+
+            function joinFromAddress() {
+                var query = location.hash.split('?')[1] || location.search.substring(1);
+                try { return new URLSearchParams(query).get('join'); } catch (e) { return null; }
+            }
+
+            function openJoinFromAddress() {
+                var join = joinFromAddress();
+                if (!join || join === openedJoin) return;
+                openedJoin = join;
+                // This address can come from anywhere: only an invite link is filled in, and nothing leaves this
+                // server before the admin clicks "Check the invite" (checking asks the inviter's server).
+                if (!/^https?:\/\/[^\s?#]+\/Bloom\/Join\/[A-Za-z0-9_-]{43}\/?$/i.test(join)) return;
+                showTab('add');
+                $('#bloomJoinCode').value = join;
+                $('#bloomJoinCode').closest('.bloom-card').scrollIntoView({ block: 'start' });
+                $('#bloomInspect').focus();
+            }
 
             $('#bloomAccept').addEventListener('click', async function () {
                 var msg = $('#bloomJoinMsg');
@@ -1206,6 +1312,11 @@
                     var res = await call('POST', 'Invites/Accept', { Code: $('#bloomJoinCode').value.trim(), SharedLibraryIds: checkedLibs($('#bloomJoinLibs')) });
                     message(msg, t('nowFriends', res.Name), 'success');
                     $('#bloomJoinCode').value = '';
+                    // The used link leaves the address: a reload must not check it again.
+                    try {
+                        var address = location.href.replace(/([?&])join=[^&#]*(&?)/, function (m, sep, next) { return next ? sep : ''; });
+                        if (address !== location.href) history.replaceState(history.state, '', address);
+                    } catch (e) { /* the address keeps it */ }
                     $('#bloomJoinPreview').classList.add('bloom-hidden');
                     await load();
                     showTab('friends');

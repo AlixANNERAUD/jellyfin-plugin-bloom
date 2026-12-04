@@ -285,17 +285,18 @@ public class AdminController : ControllerBase
     }
 
     /// <summary>
-    /// Creates an invite code to send to a friend.
+    /// Creates an invite to send to a friend: a link (and its QR code), and the same invite as a code for a friend
+    /// whose Bloom is older than 0.4.
     /// </summary>
     /// <param name="request">Invite options.</param>
-    /// <returns>The code.</returns>
+    /// <returns>The link, its QR code (SVG), the code and the expiry.</returns>
     [HttpPost("Invites")]
     public ActionResult<object> CreateInvite([FromBody] InviteRequest request)
     {
         try
         {
-            var (code, expires) = _pairing.CreateInvite(request.SharedLibraryIds ?? [], request.Label);
-            return new { Code = code, ExpiresUtc = expires };
+            var invite = _pairing.CreateInvite(request.SharedLibraryIds ?? [], request.Label);
+            return new { invite.Link, Qr = QrCode.Encode(invite.Link)?.ToSvg(), invite.Code, invite.ExpiresUtc };
         }
         catch (FederationException ex)
         {
@@ -315,22 +316,24 @@ public class AdminController : ControllerBase
     }
 
     /// <summary>
-    /// Decodes an invite to show who it comes from before accepting.
+    /// Reads an invite (link or code) to show who it comes from, and what they share, before accepting.
     /// </summary>
-    /// <param name="request">Code.</param>
+    /// <param name="request">Link or code.</param>
+    /// <param name="cancellationToken">Cancellation token.</param>
     /// <returns>Inviter details.</returns>
     [HttpPost("Invites/Inspect")]
-    public ActionResult<object> InspectInvite([FromBody] AcceptRequest request)
+    public async Task<ActionResult<object>> InspectInvite([FromBody] AcceptRequest request, CancellationToken cancellationToken)
     {
         try
         {
-            var invite = PairingService.DecodeInvite(request.Code);
+            var (invite, libraries) = await _pairing.ResolveInviteAsync(request.Code, cancellationToken).ConfigureAwait(false);
             return new
             {
                 invite.Name,
                 invite.Url,
                 Fingerprint = ServerIdentity.ComputeFingerprint(invite.Key),
                 ExpiresUtc = DateTimeOffset.FromUnixTimeSeconds(invite.Exp).UtcDateTime,
+                Libraries = libraries,
                 AlreadyFriend = _store.FindPeer(invite.Id) is not null,
                 IsSelf = invite.Id == _identity.ServerId
             };
@@ -338,6 +341,10 @@ public class AdminController : ControllerBase
         catch (FederationException ex)
         {
             return BadRequest(new { error = ex.Message });
+        }
+        catch (PeerRequestException ex)
+        {
+            return BadRequest(new { error = Text.Get("InviterUnreachable", ex.Message) });
         }
     }
 
