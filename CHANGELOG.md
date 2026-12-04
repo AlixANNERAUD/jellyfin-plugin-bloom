@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.4.1
+
+- In a movie or show library of Jellyfin's web client, *Filter* has a **Server** category: tick *This server* or
+  one or more friends to see only their movies and shows. Bloom adds it with a small script loaded with the web
+  client's page. In other apps, *Filter → Tags* offers *Bloom · This server* and each friend's tag, and Bloom's
+  own tags no longer clutter the web client's *Tags* list.
+
 ## 0.4.0
 
 - Invite a friend with a **link** instead of a long code: `https://your-server/Bloom/Join/…`, with a QR code and,
