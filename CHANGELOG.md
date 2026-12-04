@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.4.0
 
 - Invite a friend with a **link** instead of a long code: `https://your-server/Bloom/Join/…`, with a QR code and,
   on a phone, a *Share* button. The link opens a page on your server, styled like Jellyfin's login page, that tells
@@ -12,6 +12,10 @@
   link's page or under the link on your side.
 - If you publish only `/Bloom/Peer/` (see *Networking*), also publish `/Bloom/Join/`: that's the page of a link.
   Without it, a link still works when pasted in Bloom, but not when opened.
+- **Trickplay previews**: when you scrub through a friend's movie or episode, you see the thumbnails their Jellyfin
+  has generated, as on your own videos. Your server fetches each preview sheet from theirs when it's needed and
+  keeps it in memory for a few minutes; nothing is copied to disk or re-encoded. Both servers need Bloom 0.4, and
+  previews show up at the next sync.
 
 ## 0.3.3
 
