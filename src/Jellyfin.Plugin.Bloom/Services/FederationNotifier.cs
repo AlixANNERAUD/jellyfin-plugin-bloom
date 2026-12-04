@@ -33,6 +33,7 @@ public sealed class FederationNotifier : IHostedService, IDisposable
     private readonly PeerClient _client;
     private readonly SyncService _sync;
     private readonly IServerApplicationHost _appHost;
+    private readonly FederatedPosterBadger? _badger;
     private readonly ILogger<FederationNotifier> _logger;
     private readonly Timer _timer;
     private readonly CancellationTokenSource _stopping = new();
@@ -48,7 +49,8 @@ public sealed class FederationNotifier : IHostedService, IDisposable
     /// <param name="sync">Sync service.</param>
     /// <param name="appHost">Server host (tells when startup is complete).</param>
     /// <param name="logger">Logger.</param>
-    public FederationNotifier(ILibraryManager libraryManager, FederationStore store, CatalogService catalog, PeerClient client, SyncService sync, IServerApplicationHost appHost, ILogger<FederationNotifier> logger)
+    /// <param name="badger">Optional poster badger.</param>
+    public FederationNotifier(ILibraryManager libraryManager, FederationStore store, CatalogService catalog, PeerClient client, SyncService sync, IServerApplicationHost appHost, ILogger<FederationNotifier> logger, FederatedPosterBadger? badger = null)
     {
         _libraryManager = libraryManager;
         _store = store;
@@ -56,6 +58,7 @@ public sealed class FederationNotifier : IHostedService, IDisposable
         _client = client;
         _sync = sync;
         _appHost = appHost;
+        _badger = badger;
         _logger = logger;
         _timer = new Timer(_ => _ = FlushAsync(), null, Timeout.Infinite, Timeout.Infinite);
     }
@@ -108,6 +111,11 @@ public sealed class FederationNotifier : IHostedService, IDisposable
             while (!_appHost.CoreStartupHasCompleted && waited.Elapsed < MaxStartupWait)
             {
                 await Task.Delay(TimeSpan.FromSeconds(2), cancellationToken).ConfigureAwait(false);
+            }
+
+            if (_badger is not null)
+            {
+                await _badger.RunAsync(cancellationToken).ConfigureAwait(false);
             }
 
             var peers = AwakePeers(_store.Snapshot());

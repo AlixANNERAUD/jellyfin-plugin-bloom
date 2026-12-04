@@ -126,12 +126,13 @@ public static class PosterBadge
     /// <param name="path">Image file (.jpg, .png or .webp).</param>
     /// <param name="badge">What to draw.</param>
     /// <param name="logger">Logger.</param>
+    /// <param name="portraitCard">True when Jellyfin displays the image in a 2:3 portrait card (movies, shows, seasons), so wide images keep the badge inside the centered 2:3 crop.</param>
     /// <returns>Whether the badge was drawn.</returns>
-    public static bool TryApply(string path, BadgeSpec badge, ILogger logger)
+    public static bool TryApply(string path, BadgeSpec badge, ILogger logger, bool portraitCard = true)
     {
         try
         {
-            return Apply(path, badge);
+            return Apply(path, badge, portraitCard);
         }
         catch (Exception ex)
         {
@@ -139,6 +140,51 @@ public static class PosterBadge
             if (System.Threading.Interlocked.Exchange(ref _warned, 1) == 0)
             {
                 logger.LogWarning(ex, "Bloom: could not draw the friend badge on {Path}", path);
+            }
+
+            return false;
+        }
+    }
+
+    /// <summary>
+    /// Whether an image file's upright dimensions are wider than a 2:3 portrait card (<c>width &gt; height * 0.75</c>),
+    /// meaning Jellyfin crops the left and right edges when displaying it as a movie/show poster.
+    /// </summary>
+    /// <param name="path">Image path.</param>
+    /// <returns>Whether the image is wider than a portrait card.</returns>
+    public static bool IsWidePoster(string path)
+    {
+        try
+        {
+            return CheckWidePoster(path);
+        }
+        catch
+        {
+            return false;
+        }
+    }
+
+    /// <summary>
+    /// Creates a Jellyfin-style placeholder image with the friend badge drawn on it, for federated items
+    /// that have no poster of their own.
+    /// </summary>
+    /// <param name="path">Target JPEG file path.</param>
+    /// <param name="badge">What to draw.</param>
+    /// <param name="landscape">True for 16:9 episode thumbnails, false for 2:3 posters.</param>
+    /// <param name="tvIcon">True for a TV screen icon (shows/seasons), false for a clapperboard (movies/episodes).</param>
+    /// <param name="logger">Logger.</param>
+    /// <returns>Whether the image was written.</returns>
+    public static bool TryCreatePlaceholder(string path, BadgeSpec badge, bool landscape, bool tvIcon, ILogger logger)
+    {
+        try
+        {
+            return CreatePlaceholder(path, badge, landscape, tvIcon);
+        }
+        catch (Exception ex)
+        {
+            if (System.Threading.Interlocked.Exchange(ref _warned, 1) == 0)
+            {
+                logger.LogWarning(ex, "Bloom: could not create a badged placeholder at {Path}", path);
             }
 
             return false;
@@ -164,7 +210,8 @@ public static class PosterBadge
     /// </summary>
     /// <param name="bitmap">Bitmap (RGBA).</param>
     /// <param name="badge">What to draw.</param>
-    internal static void Draw(SKBitmap bitmap, BadgeSpec badge)
+    /// <param name="portraitCard">True for 2:3 portrait cards (keeps badge inside centered 2:3 crop on wide images).</param>
+    internal static void Draw(SKBitmap bitmap, BadgeSpec badge, bool portraitCard = true)
     {
         var text = Shorten(badge.Label);
         if (text.Length == 0)
@@ -173,7 +220,7 @@ public static class PosterBadge
         }
 
         using var canvas = new SKCanvas(bitmap);
-        var d = new Drawing(canvas, bitmap, text, new SKColor(badge.Color | 0xFF000000));
+        var d = new Drawing(canvas, bitmap, text, new SKColor(badge.Color | 0xFF000000), portraitCard);
         switch (badge.Style)
         {
             case BadgeStyle.Classic: d.Classic(); break;
@@ -200,7 +247,22 @@ public static class PosterBadge
     }
 
     [MethodImpl(MethodImplOptions.NoInlining)]
-    private static bool Apply(string path, BadgeSpec badge)
+    private static bool CheckWidePoster(string path)
+    {
+        using var codec = SKCodec.Create(path);
+        if (codec is null)
+        {
+            return false;
+        }
+
+        var swapped = codec.EncodedOrigin is SKEncodedOrigin.LeftTop or SKEncodedOrigin.RightTop or SKEncodedOrigin.RightBottom or SKEncodedOrigin.LeftBottom;
+        var width = swapped ? codec.Info.Height : codec.Info.Width;
+        var height = swapped ? codec.Info.Width : codec.Info.Height;
+        return height > 0 && width > height * 0.75f;
+    }
+
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private static bool Apply(string path, BadgeSpec badge, bool portraitCard)
     {
         var format = Path.GetExtension(path).ToLowerInvariant() switch
         {
@@ -217,24 +279,14 @@ public static class PosterBadge
         SKBitmap? bitmap;
         using (var codec = SKCodec.Create(path))
         {
-            // Rotated (EXIF) images would get the badge in the wrong corner: leave them alone.
-            if (codec is null || codec.EncodedOrigin != SKEncodedOrigin.TopLeft)
+            if (codec is null)
             {
                 return false;
             }
 
-            // The file is at most 25 MB, but a small file can declare huge dimensions: decoding allocates
-            // 4 bytes per pixel, so a crafted image could exhaust memory. Real posters are far below this.
-            if ((long)codec.Info.Width * codec.Info.Height > MaxPixels)
+            bitmap = DecodeUpright(codec);
+            if (bitmap is null)
             {
-                return false;
-            }
-
-            var info = new SKImageInfo(codec.Info.Width, codec.Info.Height, SKColorType.Rgba8888, SKAlphaType.Premul);
-            bitmap = new SKBitmap(info);
-            if (codec.GetPixels(info, bitmap.GetPixels()) is not (SKCodecResult.Success or SKCodecResult.IncompleteInput))
-            {
-                bitmap.Dispose();
                 return false;
             }
         }
@@ -246,7 +298,7 @@ public static class PosterBadge
                 return false;
             }
 
-            Draw(bitmap, badge);
+            Draw(bitmap, badge, portraitCard);
 
             var tmp = path + ".badge";
             using (var image = SKImage.FromBitmap(bitmap))
@@ -264,6 +316,136 @@ public static class PosterBadge
             File.Move(tmp, path, true);
             return true;
         }
+    }
+
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private static bool CreatePlaceholder(string path, BadgeSpec badge, bool landscape, bool tvIcon)
+    {
+        if (Shorten(badge.Label).Length == 0)
+        {
+            return false;
+        }
+
+        var width = landscape ? 640 : 400;
+        var height = landscape ? 360 : 600;
+        var info = new SKImageInfo(width, height, SKColorType.Rgba8888, SKAlphaType.Premul);
+        using var bitmap = new SKBitmap(info);
+        using (var canvas = new SKCanvas(bitmap))
+        {
+            using var bg = new SKPaint
+            {
+                Shader = SKShader.CreateLinearGradient(
+                    new SKPoint(0, 0),
+                    new SKPoint(0, height),
+                    [new SKColor(0x0B, 0x4A, 0x62), new SKColor(0x06, 0x2F, 0x40)],
+                    SKShaderTileMode.Clamp)
+            };
+            canvas.DrawRect(0, 0, width, height, bg);
+
+            // Match Jellyfin Web's default card icon (Material movie clapperboard or tv).
+            const string MoviePath = "M18 4l2 4h-3l-2-4h-2l2 4h-3l-2-4H8l2 4H7L5 4H4c-1.1 0-1.99.9-1.99 2L2 18c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V4h-4z";
+            const string TvPath = "M21 3H3c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h5v2h8v-2h5c1.1 0 1.99-.9 1.99-2L23 5c0-1.1-.9-2-2-2zm0 14H3V5h18v12z";
+            using var iconPath = SKPath.ParseSvgPathData(tvIcon ? TvPath : MoviePath);
+            if (iconPath is not null)
+            {
+                var scale = Math.Min(width, height) * 0.28f / 24f;
+                var matrix = SKMatrix.CreateScale(scale, scale);
+                matrix.TransX = (width - (24f * scale)) / 2f;
+                matrix.TransY = (height - (24f * scale)) / 2f;
+                iconPath.Transform(matrix);
+                using var iconPaint = new SKPaint { IsAntialias = true, Color = new SKColor(0xA4, 0xC4, 0xD1, 215) };
+                canvas.DrawPath(iconPath, iconPaint);
+            }
+        }
+
+        Draw(bitmap, badge, portraitCard: !landscape);
+
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        var tmp = path + ".badge";
+        using (var image = SKImage.FromBitmap(bitmap))
+        using (var data = image.Encode(SKEncodedImageFormat.Jpeg, 90))
+        {
+            if (data is null)
+            {
+                return false;
+            }
+
+            using var output = File.Create(tmp);
+            data.SaveTo(output);
+        }
+
+        File.Move(tmp, path, true);
+        return true;
+    }
+
+    private static SKBitmap? DecodeUpright(SKCodec codec)
+    {
+        // The file is at most 25 MB, but a small file can declare huge dimensions: decoding allocates
+        // 4 bytes per pixel, so a crafted image could exhaust memory. Real posters are far below this.
+        if ((long)codec.Info.Width * codec.Info.Height > MaxPixels)
+        {
+            return null;
+        }
+
+        var info = new SKImageInfo(codec.Info.Width, codec.Info.Height, SKColorType.Rgba8888, SKAlphaType.Premul);
+        var raw = new SKBitmap(info);
+        if (codec.GetPixels(info, raw.GetPixels()) is not (SKCodecResult.Success or SKCodecResult.IncompleteInput))
+        {
+            raw.Dispose();
+            return null;
+        }
+
+        var origin = codec.EncodedOrigin;
+        if (origin == SKEncodedOrigin.TopLeft)
+        {
+            return raw;
+        }
+
+        var swapped = origin is SKEncodedOrigin.LeftTop or SKEncodedOrigin.RightTop or SKEncodedOrigin.RightBottom or SKEncodedOrigin.LeftBottom;
+        var uprightInfo = swapped ? new SKImageInfo(raw.Height, raw.Width, SKColorType.Rgba8888, SKAlphaType.Premul) : info;
+        var upright = new SKBitmap(uprightInfo);
+        using (raw)
+        using (var canvas = new SKCanvas(upright))
+        {
+            switch (origin)
+            {
+                case SKEncodedOrigin.TopRight:
+                    canvas.Scale(-1, 1, uprightInfo.Width / 2f, uprightInfo.Height / 2f);
+                    break;
+                case SKEncodedOrigin.BottomRight:
+                    canvas.RotateDegrees(180, uprightInfo.Width / 2f, uprightInfo.Height / 2f);
+                    break;
+                case SKEncodedOrigin.BottomLeft:
+                    canvas.Scale(1, -1, uprightInfo.Width / 2f, uprightInfo.Height / 2f);
+                    break;
+                case SKEncodedOrigin.LeftTop:
+                    canvas.Translate(uprightInfo.Width / 2f, uprightInfo.Height / 2f);
+                    canvas.RotateDegrees(90);
+                    canvas.Scale(1, -1);
+                    canvas.Translate(-raw.Width / 2f, -raw.Height / 2f);
+                    break;
+                case SKEncodedOrigin.RightTop:
+                    canvas.Translate(uprightInfo.Width / 2f, uprightInfo.Height / 2f);
+                    canvas.RotateDegrees(90);
+                    canvas.Translate(-raw.Width / 2f, -raw.Height / 2f);
+                    break;
+                case SKEncodedOrigin.RightBottom:
+                    canvas.Translate(uprightInfo.Width / 2f, uprightInfo.Height / 2f);
+                    canvas.RotateDegrees(270);
+                    canvas.Scale(1, -1);
+                    canvas.Translate(-raw.Width / 2f, -raw.Height / 2f);
+                    break;
+                case SKEncodedOrigin.LeftBottom:
+                    canvas.Translate(uprightInfo.Width / 2f, uprightInfo.Height / 2f);
+                    canvas.RotateDegrees(270);
+                    canvas.Translate(-raw.Width / 2f, -raw.Height / 2f);
+                    break;
+            }
+
+            canvas.DrawBitmap(raw, 0, 0);
+        }
+
+        return upright;
     }
 
     private static SKTypeface LoadTypeface(string name)
@@ -295,16 +477,31 @@ public static class PosterBadge
         private readonly string _text;
         private readonly int _w;
         private readonly int _h;
+        private readonly float _frameX;
+        private readonly float _frameW;
         private readonly float _unit;
 
-        public Drawing(SKCanvas canvas, SKBitmap bitmap, string text, SKColor friend)
+        public Drawing(SKCanvas canvas, SKBitmap bitmap, string text, SKColor friend, bool portraitCard)
         {
             _canvas = canvas;
             _bitmap = bitmap;
             _text = text;
             _w = bitmap.Width;
             _h = bitmap.Height;
-            _unit = Math.Min(_w, _h);
+            // Jellyfin displays posters inside 2:3 portrait cards with centered cover cropping: keep the badge inside
+            // that visible center slice whenever a poster image is wider than 2:3 (e.g. a 16:9 or panoramic still).
+            if (portraitCard && _h > 0 && _w > _h * 0.75f)
+            {
+                _frameW = _h * (2f / 3f);
+                _frameX = (_w - _frameW) / 2f;
+            }
+            else
+            {
+                _frameW = _w;
+                _frameX = 0f;
+            }
+
+            _unit = Math.Min(_frameW, _h);
             Friend = friend;
         }
 
@@ -318,8 +515,8 @@ public static class PosterBadge
             var height = font.Size * 1.7f;
             var dot = font.Size * 0.27f;
             var gap = font.Size * 0.4f;
-            var width = Math.Min(padX + (dot * 2) + gap + font.MeasureText(_text) + padX, _w - (2 * margin));
-            var pill = SKRect.Create((_w - width) / 2, _h - margin - height, width, height);
+            var width = Math.Min(padX + (dot * 2) + gap + font.MeasureText(_text) + padX, _frameW - (2 * margin));
+            var pill = SKRect.Create(_frameX + ((_frameW - width) / 2), _h - margin - height, width, height);
             using var fill = new SKPaint { IsAntialias = true, Color = new SKColor(0, 0, 0, 175) };
             _canvas.DrawRoundRect(pill, height / 2, height / 2, fill);
             fill.Color = new SKColor(0x00, 0xA4, 0xDC);
@@ -342,9 +539,9 @@ public static class PosterBadge
             using var font = Font(bold: false, _unit * 0.066f);
             var padX = font.Size * 0.8f;
             var height = font.Size * 2.0f;
-            var width = Math.Min(font.MeasureText(_text) + (2 * padX), _w * 0.8f);
-            var rect = new SKRect(0, _h - height, width, _h);
-            _canvas.DrawRoundRect(Corners(rect, 0, height * 0.38f, 0, 0), fill);
+            var width = Math.Min(font.MeasureText(_text) + (2 * padX), _frameW * 0.8f);
+            var rect = new SKRect(_frameX, _h - height, _frameX + width, _h);
+            _canvas.DrawRoundRect(Corners(rect, _frameX > 0 ? height * 0.38f : 0, height * 0.38f, 0, 0), fill);
             fill.Color = SKColors.White;
             DrawClipped(font, fill, padX, rect, SKTextAlign.Left);
         }
@@ -354,8 +551,8 @@ public static class PosterBadge
             using var font = Font(bold: true, _unit * 0.06f);
             var padX = font.Size * 0.7f;
             var height = font.Size * 1.75f;
-            var width = Math.Min(font.MeasureText(_text) + (2 * padX), _w * 0.9f);
-            var rect = new SKRect((_w - width) / 2, _h - height, (_w + width) / 2, _h);
+            var width = Math.Min(font.MeasureText(_text) + (2 * padX), _frameW * 0.9f);
+            var rect = new SKRect(_frameX + ((_frameW - width) / 2), _h - height, _frameX + ((_frameW + width) / 2), _h);
             var r = height * 0.22f;
             using var fill = new SKPaint { IsAntialias = true, Color = Friend };
             _canvas.DrawRoundRect(Corners(rect, r, r, 0, 0), fill);
@@ -374,7 +571,7 @@ public static class PosterBadge
 
             using var font = Font(bold: false, _unit * 0.068f);
             using var paint = new SKPaint { IsAntialias = true, Color = SKColors.White };
-            _canvas.DrawText(_text, _unit * 0.06f, _h - (_unit * 0.06f), SKTextAlign.Left, font, paint);
+            _canvas.DrawText(_text, _frameX + (_unit * 0.06f), _h - (_unit * 0.06f), SKTextAlign.Left, font, paint);
         }
 
         public void Label()
@@ -433,7 +630,7 @@ public static class PosterBadge
             var margin = _unit * 0.05f;
             using var font = Font(bold: false, _unit * 0.056f);
             var markH = font.Size * 1.25f;
-            var x = margin;
+            var x = _frameX + margin;
             var mark = MarkBitmap.Value;
             if (mark is not null)
             {
@@ -479,7 +676,7 @@ public static class PosterBadge
             using var font = Font(bold: false, _unit * 0.06f);
             var margin = _unit * 0.06f;
             var baseline = _h - margin;
-            var x = margin;
+            var x = _frameX + margin;
             var mark = MarkBitmap.Value;
             if (mark is not null)
             {
@@ -509,7 +706,8 @@ public static class PosterBadge
             var band = new SKRect(-reach * 2, -thickness / 2, reach * 2, thickness / 2);
             using var snapshot = glass ? SKImage.FromBitmap(_bitmap) : null;
             _canvas.Save();
-            _canvas.Translate(reach / 2, reach / 2);
+            _canvas.ClipRect(new SKRect(_frameX, 0, _frameX + _frameW, _h));
+            _canvas.Translate(_frameX + (reach / 2), reach / 2);
             _canvas.RotateDegrees(-45);
             using (var shadow = new SKPaint { IsAntialias = true, Color = new SKColor(0, 0, 0, 110), MaskFilter = SKMaskFilter.CreateBlur(SKBlurStyle.Normal, thickness * 0.18f) })
             {
@@ -521,10 +719,10 @@ public static class PosterBadge
                 _canvas.Save();
                 _canvas.ClipRect(band, antialias: true);
                 _canvas.RotateDegrees(45);
-                _canvas.Translate(-reach / 2, -reach / 2);
+                _canvas.Translate(-(_frameX + (reach / 2)), -reach / 2);
                 using (var blur = new SKPaint { ImageFilter = SKImageFilter.CreateBlur(thickness * 0.5f, thickness * 0.5f) })
                 {
-                    var area = new SKRect(0, 0, reach * 1.6f, reach * 1.6f);
+                    var area = new SKRect(_frameX, 0, _frameX + (reach * 1.6f), reach * 1.6f);
                     _canvas.DrawImage(snapshot, area, area, new SKSamplingOptions(SKFilterMode.Linear), blur);
                 }
 
@@ -611,8 +809,8 @@ public static class PosterBadge
             padX = font.Size * 0.72f;
             var height = font.Size * 1.85f;
             var margin = _unit * 0.045f;
-            var width = Math.Min(font.MeasureText(_text) + (2 * padX), _w - (2 * margin));
-            return new SKRect(margin, _h - margin - height, margin + width, _h - margin);
+            var width = Math.Min(font.MeasureText(_text) + (2 * padX), _frameW - (2 * margin));
+            return new SKRect(_frameX + margin, _h - margin - height, _frameX + margin + width, _h - margin);
         }
 
         private void DrawClipped(SKFont font, SKPaint paint, float padX, SKRect rect, SKTextAlign align)

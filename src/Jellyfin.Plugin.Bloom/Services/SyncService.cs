@@ -41,6 +41,7 @@ public sealed class SyncService : IDisposable
     private readonly CatalogService _catalog;
     private readonly ILibraryManager _libraryManager;
     private readonly ServerIdentity _identity;
+    private readonly FederatedPosterBadger? _badger;
     private readonly ILogger<SyncService> _logger;
     private readonly SemaphoreSlim _gate = new(1, 1);
     private readonly ConcurrentDictionary<string, CancellationTokenSource> _running = new(StringComparer.Ordinal);
@@ -57,6 +58,7 @@ public sealed class SyncService : IDisposable
     /// <param name="libraryManager">Library manager.</param>
     /// <param name="identity">Our identity.</param>
     /// <param name="logger">Logger.</param>
+    /// <param name="badger">Optional poster badger.</param>
     public SyncService(
         FederationStore store,
         FederationPaths paths,
@@ -65,7 +67,8 @@ public sealed class SyncService : IDisposable
         CatalogService catalog,
         ILibraryManager libraryManager,
         ServerIdentity identity,
-        ILogger<SyncService> logger)
+        ILogger<SyncService> logger,
+        FederatedPosterBadger? badger = null)
     {
         _store = store;
         _paths = paths;
@@ -75,6 +78,7 @@ public sealed class SyncService : IDisposable
         _libraryManager = libraryManager;
         _identity = identity;
         _logger = logger;
+        _badger = badger;
     }
 
     /// <summary>
@@ -523,6 +527,8 @@ public sealed class SyncService : IDisposable
                 }
 
                 var items = await FetchCatalogAsync(endpoint, import.RemoteLibraryId, cancellationToken).ConfigureAwait(false);
+                // Posters the writer badges are recorded in one write at the end, not one per poster.
+                using var badgeBatch = _badger?.Batch();
                 var writer = new MediaWriter(
                     dir,
                     import.RemoteLibraryId + "/",
@@ -531,7 +537,8 @@ public sealed class SyncService : IDisposable
                     _logger)
                 {
                     Badge = settings.BadgePosters ? new BadgeSpec(shown, PosterBadge.ParseStyle(settings.BadgeStyle), PosterBadge.FriendColor(peer.Id)) : null,
-                    OfferVersions = settings.GroupVersions
+                    OfferVersions = settings.GroupVersions,
+                    OnBadged = _badger is null ? null : _badger.Record
                 };
                 var result = await writer.WriteAsync(
                     import.CollectionType,

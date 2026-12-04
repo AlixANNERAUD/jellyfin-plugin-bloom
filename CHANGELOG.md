@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.4.2
+
+- Friend poster badges now show reliably even when the friend's catalog had no poster:
+  - Posters that Jellyfin fetches or extracts itself (TMDB, Screen Grabber, metadata refresh, lazy remote images)
+    now receive the friend badge automatically.
+  - Movies and shows with no poster at all get a badged placeholder card instead of Jellyfin's unbadged
+    clapperboard, and the placeholder is removed if badges are turned off or real artwork arrives later. Seasons
+    and episodes keep showing their show's poster.
+  - Wide poster images (such as 16:9 or panoramic stills shown in Jellyfin's 2:3 cards) place the badge inside
+    the centered 2:3 crop so it isn't cut off on the left, and EXIF-rotated posters are normalized upright before
+    drawing.
+
 ## 0.4.1
 
 - In a movie or show library of Jellyfin's web client, *Filter* has a **Server** category: tick *This server* or
