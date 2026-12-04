@@ -11,7 +11,10 @@ using Jellyfin.Plugin.Bloom.Crypto;
 using Jellyfin.Plugin.Bloom.Models;
 using Jellyfin.Plugin.Bloom.Services;
 using MediaBrowser.Controller.Entities;
+using MediaBrowser.Controller.Entities.Movies;
+using MediaBrowser.Controller.Entities.TV;
 using MediaBrowser.Controller.Library;
+using MediaBrowser.Controller.Trickplay;
 using MediaBrowser.Model.Entities;
 using MediaBrowser.Model.Net;
 using Microsoft.AspNetCore.Authorization;
@@ -41,6 +44,7 @@ public class PeerController : ControllerBase
     private readonly PeerClient _client;
     private readonly FederationPaths _paths;
     private readonly ILibraryManager _libraryManager;
+    private readonly ITrickplayManager _trickplay;
     private readonly ILogger<PeerController> _logger;
 
     /// <summary>
@@ -55,6 +59,7 @@ public class PeerController : ControllerBase
     /// <param name="client">Peer client.</param>
     /// <param name="paths">Paths.</param>
     /// <param name="libraryManager">Library manager.</param>
+    /// <param name="trickplay">Jellyfin's trickplay files.</param>
     /// <param name="logger">Logger.</param>
     public PeerController(
         FederationStore store,
@@ -66,6 +71,7 @@ public class PeerController : ControllerBase
         PeerClient client,
         FederationPaths paths,
         ILibraryManager libraryManager,
+        ITrickplayManager trickplay,
         ILogger<PeerController> logger)
     {
         _store = store;
@@ -77,6 +83,7 @@ public class PeerController : ControllerBase
         _client = client;
         _paths = paths;
         _libraryManager = libraryManager;
+        _trickplay = trickplay;
         _logger = logger;
     }
 
@@ -219,7 +226,7 @@ public class PeerController : ControllerBase
             return SignedError(StatusCodes.Status400BadRequest, "InvalidLibrary", verified.Nonce!);
         }
 
-        var page = _catalog.GetPage(verified.Peer!, libraryId, start, limit, mixedType);
+        var page = await _catalog.GetPageAsync(verified.Peer!, libraryId, mixedType, start, limit, HttpContext.RequestAborted).ConfigureAwait(false);
         return page is null
             ? SignedError(StatusCodes.Status404NotFound, "LibraryNotShared", verified.Nonce!)
             : Signed(page, verified.Nonce!);
@@ -282,6 +289,31 @@ public class PeerController : ControllerBase
         }
 
         return PhysicalFile(stream.Path, MediaTypeNames.Application.Octet);
+    }
+
+    /// <summary>Serves a native Jellyfin trickplay sheet for a shared video.</summary>
+    /// <param name="itemId">Remote media version's item id.</param>
+    /// <param name="width">Thumbnail width.</param>
+    /// <param name="index">Sheet index.</param>
+    /// <returns>JPEG sheet, if present and shared.</returns>
+    [HttpGet("Trickplay/{itemId}/{width}/{index}.jpg")]
+    public async Task<ActionResult> Trickplay([FromRoute] Guid itemId, [FromRoute] int width, [FromRoute] int index)
+    {
+        var verified = await VerifyFromPeerAsync().ConfigureAwait(false);
+        if (verified.Error is not null)
+        {
+            return verified.Error;
+        }
+
+        if (itemId == Guid.Empty || width <= 0 || index < 0 || _libraryManager.GetItemById(itemId) is not Video video
+            || video is not (Movie or Episode) || !_catalog.IsItemShared(verified.Peer!, video))
+        {
+            return NotFound();
+        }
+
+        var options = _libraryManager.GetLibraryOptions(video);
+        var path = await _trickplay.GetTrickplayTilePathAsync(video, width, index, options.SaveTrickplayWithMedia).ConfigureAwait(false);
+        return System.IO.File.Exists(path) ? PhysicalFile(path, MediaTypeNames.Image.Jpeg) : NotFound();
     }
 
     /// <summary>

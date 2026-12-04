@@ -28,7 +28,7 @@ class SleepyProxy:
     """Stands in front of Alice like a proxy that stops idle servers (e.g. nginx-hibernator): while "asleep", the
     first request starts the server and gets a 503, and so does every request for the next few seconds."""
 
-    def __init__(self, port, target_port, wake_seconds):
+    def __init__(self, port, target_port, wake_seconds, target_host="localhost"):
         self.port, self.target_port, self.wake_seconds = port, target_port, wake_seconds
         self.lock = threading.Lock()
         self.state, self.woke_at, self.log = "up", 0.0, []
@@ -52,7 +52,7 @@ class SleepyProxy:
                     self.wfile.write(page)
                     proxy.record(self.command, self.path, 503)
                     return
-                conn = http.client.HTTPConnection("localhost", proxy.target_port, timeout=120)
+                conn = http.client.HTTPConnection(target_host, proxy.target_port, timeout=120)
                 skip = ("host", "connection", "keep-alive", "transfer-encoding")
                 try:
                     conn.request(self.command, self.path, body=body, headers={k: v for k, v in self.headers.items() if k.lower() not in skip})
@@ -158,7 +158,7 @@ def wait_up(base):
     raise SystemExit("serveur injoignable: " + base)
 
 
-def setup_server(key, mixed=False):
+def setup_server(key, mixed=False, trickplay=False):
     srv = SERVERS[key]
     base = srv["host"]
     info = wait_up(base)
@@ -189,7 +189,8 @@ def setup_server(key, mixed=False):
             params = {"name": name, "refreshLibrary": "true"}
             if ctype is not None:
                 params["collectionType"] = ctype
-            options = {"PathInfos": [{"Path": path} for path in paths], "EnableRealtimeMonitor": False}
+            options = {"PathInfos": [{"Path": path} for path in paths], "EnableRealtimeMonitor": False,
+                       "EnableTrickplayImageExtraction": trickplay}
             status, res = request(base, "POST", "/Library/VirtualFolders?" + urllib.parse.urlencode(params), {"LibraryOptions": options}, token=srv["token"])
             assert status in (200, 204), res
 
@@ -225,6 +226,131 @@ def titles(key, types):
 
 def episodes(key):
     return sorted("%s S%02dE%02d" % (i["SeriesName"], i.get("ParentIndexNumber", 0), i.get("IndexNumber", 0)) for i in items(key, "Episode"))
+
+
+def test_trickplay():
+    alice = SERVERS["alice"]
+    bob = SERVERS["bob"]
+    target = urllib.parse.urlsplit(alice["host"])
+    proxy = SleepyProxy(8111, target.port, wake_seconds=2, target_host=target.hostname)
+    for key, srv in SERVERS.items():
+        setup_server(key, trickplay=True)
+        code, config = api(key, "GET", "/System/Configuration")
+        assert code == 200
+        config["TrickplayOptions"].update(Interval=2000, TileWidth=2, TileHeight=2, WidthResolutions=[160],
+                                          ProcessThreads=2, EnableKeyFrameOnlyExtraction=False)
+        code, _ = api(key, "POST", "/System/Configuration", config)
+        assert code == 204
+        api(key, "POST", "/Library/Refresh")
+        wait_idle(key)
+        _, tasks = api(key, "GET", "/ScheduledTasks")
+        task = next(t for t in tasks if t["Key"] == "RefreshTrickplayImages")
+        code, _ = api(key, "POST", f"/ScheduledTasks/Running/{task['Id']}")
+        assert code == 204
+        wait_idle(key)
+        url = os.environ.get("BLOOM_TEST_TRICKPLAY_PROXY", "http://alice.localtest.me:8111") if key == "alice" else srv["internal"]
+        code, _ = api(key, "POST", "/Bloom/Admin/Settings", {"PublicUrl": url, "ServerName": srv["name"], "SkipOwnedItems": True})
+        assert code == 204
+
+    def get_movie(key, title):
+        movie = next(i for i in items(key, "Movie") if i["Name"] == title)
+        code, details = api(key, "GET", f"/Items/{movie['Id']}")
+        assert code == 200
+        return details
+
+    def get_sheet(key, path, status=200):
+        srv = SERVERS[key]
+        code, data, headers = request(srv["host"], "GET", path, token=srv["token"], raw=True)
+        assert code == status, (path, code)
+        if status == 200:
+            assert headers["Content-Type"] == "image/jpeg" and data.startswith(b"\xff\xd8\xff"), headers
+        return data
+
+    alice_movie = get_movie("alice", "Le Grand Test")
+    alice_version = get_movie("alice", "Deux Versions")
+    bob_version = get_movie("bob", "Deux Versions")
+    width = 160
+    width_key = str(width)
+    metadata = alice_movie["Trickplay"][alice_movie["Id"]][width_key]
+    assert metadata["ThumbnailCount"] > metadata["TileWidth"] * metadata["TileHeight"], metadata
+    expected = get_sheet("alice", f"/Videos/{alice_movie['Id']}/Trickplay/{width}/0.jpg")
+    expected_version = get_sheet("alice", f"/Videos/{alice_version['Id']}/Trickplay/{width}/0.jpg")
+    own_sheet = get_sheet("bob", f"/Videos/{bob_version['Id']}/Trickplay/{width}/0.jpg")
+    assert expected_version != own_sheet, "The two media versions must produce different sheets"
+
+    _, status = api("alice", "GET", "/Bloom/Admin/Status")
+    libraries = [library["Id"] for library in status["ShareableLibraries"]]
+    code, invite = api("alice", "POST", "/Bloom/Admin/Invites", {"SharedLibraryIds": libraries})
+    assert code == 200, invite
+    code, peer = api("bob", "POST", "/Bloom/Admin/Invites/Accept", {"Code": invite["Code"], "SharedLibraryIds": []})
+    assert code == 200, peer
+    sync = f"/Bloom/Admin/Peers/{peer['Id']}/Sync"
+    code, result = api("bob", "POST", sync)
+    assert code == 200, result
+    wait_idle("bob")
+    assert not any("/Bloom/Peer/Trickplay/" in path for _, path, _ in proxy.log), "Sync should only fetch metadata"
+
+    imported = get_movie("bob", "Le Grand Test")
+    assert imported["Trickplay"][imported["Id"]][width_key] == metadata
+    prefix = f"/Videos/{imported['Id']}/Trickplay/{width}"
+    code, playlist = api("bob", "GET", prefix + "/tiles.m3u8")
+    assert code == 200 and playlist.startswith("#EXTM3U"), (code, playlist)
+    links = [line for line in playlist.splitlines() if not line.startswith("#")]
+    assert len(links) > 1 and links[0].startswith(f"0.jpg?MediaSourceId={imported['Id']}"), links
+
+    options = urllib.parse.urlencode({"MediaSourceId": imported["Id"], "VideoCodec": "h264", "AudioCodec": "aac",
+                                     "VideoBitRate": 1000000, "AudioBitRate": 128000, "SegmentContainer": "ts"})
+    master_path = f"/Videos/{imported['Id']}/master.m3u8?{options}"
+    code, master = api("bob", "GET", master_path)
+    assert code == 200 and "#EXT-X-IMAGE-STREAM-INF:" in master and f'Trickplay/{width}/tiles.m3u8?' in master, (code, master)
+    code, master = api("bob", "GET", master_path + "&EnableTrickplay=false")
+    assert code == 200 and "#EXT-X-IMAGE-STREAM-INF:" not in master, (code, master)
+
+    proxy.sleep()
+    assert get_sheet("bob", f"{prefix}/{links[0]}") == expected
+    peer_sheet = f"/Bloom/Peer/Trickplay/{alice_movie['Id']}/{width}/0.jpg"
+    assert ("GET", peer_sheet, 503) in proxy.log and ("GET", peer_sheet, 200) in proxy.log, proxy.log
+    proxy.sleep()
+    assert get_sheet("bob", prefix + "/0.jpg") == expected
+    assert not proxy.log, "A cached sheet should not contact the friend"
+    get_sheet("bob", prefix + "/99999.jpg", status=404)
+    assert not proxy.log, "An out-of-range sheet should not contact the friend"
+
+    alternate = get_movie("bob", "Deux Versions")
+    assert alternate["Id"] == bob_version["Id"]
+    remote_source, = set(alternate["Trickplay"]) - {alternate["Id"]}
+    assert alternate["Trickplay"][remote_source][width_key] == alice_version["Trickplay"][alice_version["Id"]][width_key]
+    alternate_path = f"/Videos/{alternate['Id']}/Trickplay/{width}/0.jpg"
+    assert get_sheet("bob", alternate_path) == own_sheet
+    assert get_sheet("bob", alternate_path + f"?MediaSourceId={remote_source}") == expected_version
+
+    episode = next(i for i in items("bob", "Episode") if i["IndexNumber"] == 2)
+    code, details = api("bob", "GET", f"/Items/{episode['Id']}")
+    assert code == 200 and width_key in details["Trickplay"][episode["Id"]], details
+    get_sheet("bob", f"/Videos/{episode['Id']}/Trickplay/{width}/0.jpg")
+    code, _ = request(alice["host"], "GET", peer_sheet)
+    assert code == 401, "The peer endpoint must require a Bloom signature"
+
+    code, guest = api("bob", "POST", "/Users/New", {"Name": "Guest", "Password": "guest"})
+    assert code == 200, guest
+    guest["Policy"].update(EnableAllFolders=False, EnabledFolders=[])
+    code, _ = api("bob", "POST", f"/Users/{guest['Id']}/Policy", guest["Policy"])
+    assert code == 204
+    code, auth = request(bob["host"], "POST", "/Users/AuthenticateByName", {"Username": "Guest", "Pw": "guest"})
+    assert code == 200, auth
+    for path in (prefix + "/0.jpg", prefix + "/tiles.m3u8"):
+        code, _ = request(bob["host"], "GET", path, token=auth["AccessToken"])
+        assert code == 404, "A user without library access must not get cached previews"
+
+    _, status = api("alice", "GET", "/Bloom/Admin/Status")
+    code, _ = api("alice", "POST", f"/Bloom/Admin/Peers/{status['Peers'][0]['Id']}", {"SharedLibraryIds": []})
+    assert code == 204
+    code, result = api("bob", "POST", sync)
+    assert code == 200, result
+    wait_idle("bob")
+    get_sheet("bob", prefix + "/0.jpg", status=404)
+    proxy.server.shutdown()
+    print("Native trickplay manifests, playlists, tiles, alternate versions, 503 retry, caching and revocation passed.")
 
 
 def test_mixed_library():
@@ -691,7 +817,9 @@ def main():
 
 
 if __name__ == "__main__":
-    if os.environ.get("MIXED") == "1":
+    if os.environ.get("TRICKPLAY") == "1":
+        test_trickplay()
+    elif os.environ.get("MIXED") == "1":
         test_mixed_library()
     else:
         main()

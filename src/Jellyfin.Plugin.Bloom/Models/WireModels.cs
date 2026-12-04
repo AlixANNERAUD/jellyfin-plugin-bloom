@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using System.Text.Json;
+using System.Text.Json.Serialization;
 
 namespace Jellyfin.Plugin.Bloom.Models;
 
@@ -304,6 +305,10 @@ public sealed class CatalogItem
 
     /// <summary>Gets or sets the stream token (playable items).</summary>
     public string? StreamToken { get; set; }
+
+    /// <summary>Gets or sets the available trickplay resolutions for this exact video file.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public List<TrickplayResolution>? Trickplay { get; set; }
 
     /// <summary>
     /// Creates a shallow copy.

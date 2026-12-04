@@ -40,6 +40,8 @@ what you share. Then:
   image files. Players stream directly from your friend, or through your server when it has to transcode.
 - **It works in every Jellyfin app**: web, Android TV, iOS, Swiftfin, Findroid, Infuse… A friend's movie is an
   ordinary Jellyfin item. *Download* also returns the actual video.
+- **Trickplay previews** appear when scrubbing if your friend's Jellyfin has already generated them and both
+  servers support sharing them. Bloom fetches the preview sheets as needed, without re-encoding the video.
 - **You can tell what comes from whom.** A badge with your friend's name is drawn on their posters and episode
   images, so it shows on every app. Pick its style: tinted glass in the friend's colour, a corner ribbon, a tab,
   the poster's own colour, a discreet mark… You can also rename a friend on your side. Each item is also tagged
@@ -254,6 +256,7 @@ id, then compared by file size) using Jellyfin's own versions feature.
 | `GET /Bloom/Peer/Catalog?library=&start=&limit=` | signature | a page of the catalog (with playback tokens) |
 | `GET /Bloom/Peer/Image/{id}/{type}` | signature | poster, backdrop, logo… |
 | `GET /Bloom/Peer/Subtitle/{id}/{index}` | signature | external subtitles |
+| `GET /Bloom/Peer/Trickplay/{id}/{width}/{index}.jpg` | signature | an existing Jellyfin trickplay sheet for the shared video |
 | `GET /Bloom/Peer/Stream/{id}?p=&t=` | HMAC token | original file, with HTTP Range |
 | `POST /Bloom/Peer/Notify` | signature | "my catalog changed", or "I just started" |
 | `POST /Bloom/Peer/Wake` | none | does nothing: wakes a server that sleeps when idle, before playback |

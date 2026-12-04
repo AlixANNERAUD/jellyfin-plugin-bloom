@@ -4,7 +4,11 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
 using System.Linq;
+using System.Threading;
+using System.Threading.Tasks;
 using Jellyfin.Data.Enums;
+using Jellyfin.Database.Implementations;
+using Jellyfin.Database.Implementations.Entities;
 using Jellyfin.Plugin.Bloom.Crypto;
 using Jellyfin.Plugin.Bloom.Models;
 using MediaBrowser.Controller.Dto;
@@ -13,6 +17,7 @@ using MediaBrowser.Controller.Entities.Movies;
 using MediaBrowser.Controller.Entities.TV;
 using MediaBrowser.Controller.Library;
 using MediaBrowser.Model.Entities;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 
 namespace Jellyfin.Plugin.Bloom.Services;
@@ -28,6 +33,7 @@ public sealed class CatalogService
 
     private readonly ILibraryManager _libraryManager;
     private readonly FederationStore _store;
+    private readonly IDbContextFactory<JellyfinDbContext> _dbProvider;
     private readonly ILogger<CatalogService> _logger;
     private readonly ConcurrentDictionary<(Guid LibraryId, string Type), CachedLibrary> _cache = new();
 
@@ -36,11 +42,13 @@ public sealed class CatalogService
     /// </summary>
     /// <param name="libraryManager">Library manager.</param>
     /// <param name="store">Store.</param>
+    /// <param name="dbProvider">Jellyfin's database, used to read trickplay metadata in batches.</param>
     /// <param name="logger">Logger.</param>
-    public CatalogService(ILibraryManager libraryManager, FederationStore store, ILogger<CatalogService> logger)
+    public CatalogService(ILibraryManager libraryManager, FederationStore store, IDbContextFactory<JellyfinDbContext> dbProvider, ILogger<CatalogService> logger)
     {
         _libraryManager = libraryManager;
         _store = store;
+        _dbProvider = dbProvider;
         _logger = logger;
     }
 
@@ -192,8 +200,9 @@ public sealed class CatalogService
     /// <param name="mixedType">Type of the requested mixed-library catalog, or null for a dedicated library.</param>
     /// <param name="start">Start index.</param>
     /// <param name="limit">Page size.</param>
+    /// <param name="cancellationToken">Request cancellation.</param>
     /// <returns>The page, or null if the library is not shared with this friend.</returns>
-    public CatalogPage? GetPage(PeerRecord peer, Guid libraryId, int start, int limit, string? mixedType = null)
+    public async Task<CatalogPage?> GetPageAsync(PeerRecord peer, Guid libraryId, string? mixedType, int start, int limit, CancellationToken cancellationToken)
     {
         if (!peer.SharedLibraryIds.Contains(libraryId) || _libraryManager.GetItemById(libraryId) is not CollectionFolder folder)
         {
@@ -214,17 +223,37 @@ public sealed class CatalogService
         var library = GetLibrary(folder, type);
         start = Math.Max(0, start);
         limit = Math.Clamp(limit, 1, 1000);
-        var items = library.Items.Skip(start).Take(limit).Select(entry =>
+        var entries = library.Items.Skip(start).Take(limit).ToList();
+        var playableIds = entries.Where(entry => entry.Playable).Select(entry => entry.Id).ToArray();
+        ILookup<Guid, TrickplayInfo>? previews = null;
+        if (playableIds.Length > 0)
         {
+            // Read only this page, in one query. Jellyfin can generate tiles without a library change.
+            await using var db = await _dbProvider.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
+            var rows = await db.TrickplayInfos.AsNoTracking().Where(info => playableIds.Contains(info.ItemId))
+                .ToListAsync(cancellationToken).ConfigureAwait(false);
+            previews = rows.ToLookup(info => info.ItemId);
+        }
+
+        var items = new List<CatalogItem>(entries.Count);
+        foreach (var entry in entries)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
             var copy = entry.Item;
             if (entry.Playable)
             {
                 copy = entry.Item.ShallowCopy();
                 copy.StreamToken = StreamTokens.Compute(peer.StreamSecret, entry.Id);
+                var resolutions = previews![entry.Id].Select(TrickplayResolution.From)
+                    .Where(r => r.IsValid).OrderBy(r => r.Width).Take(16).ToList();
+                if (resolutions.Count > 0)
+                {
+                    copy.Trickplay = resolutions;
+                }
             }
 
-            return copy;
-        }).ToList();
+            items.Add(copy);
+        }
 
         return new CatalogPage
         {

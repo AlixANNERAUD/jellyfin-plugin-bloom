@@ -40,6 +40,8 @@ choisit ce qu'on partage. Ensuite :
   `.nfo` et des images. Les lecteurs lisent directement chez votre ami, ou via votre serveur quand il faut transcoder.
 - **Ça marche dans toutes les applis Jellyfin** : web, Android TV, iOS, Swiftfin, Findroid, Infuse… Un film d'ami
   est un élément Jellyfin ordinaire. *Télécharger* renvoie aussi la vraie vidéo.
+- **Aperçus de navigation (trickplay)** : si le Jellyfin de votre ami a déjà généré ces aperçus et que les deux
+  serveurs prennent en charge leur partage, Bloom récupère les planches à la demande, sans réencoder la vidéo.
 - **On sait d'où vient quoi.** Un badge au nom de votre ami est dessiné sur ses affiches et ses images d'épisodes,
   donc il se voit dans toutes les applis. Choisissez son style : verre teinté de la couleur de l'ami, ruban en coin,
   onglet, couleur de l'affiche, marque discrète… Vous pouvez aussi renommer un ami chez vous. Chaque élément porte

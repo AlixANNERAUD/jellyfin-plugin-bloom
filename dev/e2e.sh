@@ -6,6 +6,7 @@
 #   ARR=1 ./dev/e2e.sh    → Alice et Bob deviennent amis, puis Bloom renseigne le Radarr et le Sonarr de Bob
 #                           (il faut Internet : Radarr et Sonarr y cherchent les fiches des films et séries)
 #   MIXED=1 ./dev/e2e.sh  → teste le partage et le retrait d'une bibliothèque mixte d'Alice
+#   TRICKPLAY=1 ./dev/e2e.sh → teste les aperçus de navigation entre deux serveurs
 set -euo pipefail
 cd "$(dirname "$0")"
 
@@ -33,7 +34,7 @@ done
 set +e
 if [ "${ARR:-0}" = "1" ]; then
   docker compose --profile arr up -d
-  DEMO=1 MIXED=0 python3 -u e2e.py && python3 -u e2e_arr.py
+  DEMO=1 MIXED=0 TRICKPLAY=0 python3 -u e2e.py && python3 -u e2e_arr.py
   status=$?
   if [ "${KEEP:-0}" != "1" ]; then docker compose --profile arr down; fi
   exit $status

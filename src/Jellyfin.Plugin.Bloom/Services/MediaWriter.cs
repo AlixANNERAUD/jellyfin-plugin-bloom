@@ -5,6 +5,7 @@ using System.IO;
 using System.Linq;
 using System.Security.Cryptography;
 using System.Text;
+using System.Text.Json;
 using System.Text.RegularExpressions;
 using System.Threading;
 using System.Threading.Tasks;
@@ -582,6 +583,20 @@ public sealed partial class MediaWriter
         }
     }
 
+    private static void AddTrickplay(Dictionary<string, object> desired, CatalogItem item, string basePath)
+    {
+        if (item.Trickplay is not { Count: > 0 } || !Guid.TryParseExact(item.Id, "N", out var itemId))
+        {
+            return;
+        }
+
+        var resolutions = item.Trickplay.Where(r => r is not null && r.IsValid).DistinctBy(r => r.Width).Take(16).ToList();
+        if (resolutions.Count > 0)
+        {
+            desired[basePath + FriendTrickplay.ManifestExtension] = JsonSerializer.Serialize(new FriendTrickplay.Manifest(itemId, resolutions), Json.Options);
+        }
+    }
+
     [GeneratedRegex(@"\s+")]
     private static partial Regex Spaces();
 
@@ -610,6 +625,7 @@ public sealed partial class MediaWriter
             desired[$"{folder}/{fileName}.nfo"] = NfoBuilder.Movie(movie, peerName);
             AddImages(desired, movie, folder, MovieImageNames, Badge);
             AddSubtitles(desired, movie, folder, fileName);
+            AddTrickplay(desired, movie, $"{folder}/{fileName}");
             result.Imported++;
         }
     }
@@ -701,6 +717,7 @@ public sealed partial class MediaWriter
                 }
 
                 AddSubtitles(desired, episode, seasonDir, name);
+                AddTrickplay(desired, episode, $"{seasonDir}/{name}");
                 result.Imported++;
             }
         }
