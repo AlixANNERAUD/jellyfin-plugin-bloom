@@ -400,6 +400,7 @@
                     httpError: 'HTTP error {0}',
                     movies: 'Movies',
                     shows: 'Shows',
+                    mixed: 'Mixed movies and shows',
                     arrTitle: 'Radarr and Sonarr',
                     arrIntro: 'Tell Radarr and Sonarr what your friends already have, so they don\'t download it a second time. Optional.',
                     radarrUrl: 'Radarr address',
@@ -560,6 +561,7 @@
                     httpError: 'Erreur HTTP {0}',
                     movies: 'Films',
                     shows: 'Séries',
+                    mixed: 'Films et séries mélangés',
                     arrTitle: 'Radarr et Sonarr',
                     arrIntro: 'Dites à Radarr et Sonarr ce que vos amis ont déjà, pour qu\'ils ne le téléchargent pas une deuxième fois. Facultatif.',
                     radarrUrl: 'Adresse de Radarr',
@@ -696,6 +698,7 @@
             }
 
             function typeLabel(type) {
+                if (type === 'mixed') return t('mixed');
                 return type === 'tvshows' ? t('shows') : (type === 'movies' ? t('movies') : (type || '?'));
             }
 

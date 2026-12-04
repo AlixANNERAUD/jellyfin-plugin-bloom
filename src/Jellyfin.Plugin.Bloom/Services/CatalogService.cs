@@ -29,7 +29,7 @@ public sealed class CatalogService
     private readonly ILibraryManager _libraryManager;
     private readonly FederationStore _store;
     private readonly ILogger<CatalogService> _logger;
-    private readonly ConcurrentDictionary<Guid, CachedLibrary> _cache = new();
+    private readonly ConcurrentDictionary<(Guid LibraryId, string Type), CachedLibrary> _cache = new();
 
     /// <summary>
     /// Initializes a new instance of the <see cref="CatalogService"/> class.
@@ -107,6 +107,7 @@ public sealed class CatalogService
             {
                 CollectionTypeOptions.movies => "movies",
                 CollectionTypeOptions.tvshows => "tvshows",
+                null => "mixed",
                 _ => null
             };
 
@@ -138,21 +139,49 @@ public sealed class CatalogService
             }
 
             var type = ToFederatedType(folder.CollectionType);
-            if (type is null)
+            if (folder.CollectionType is null)
             {
-                continue;
+                result.Add(DescribeCatalog(folder, "movies", $"{folder.Name} (Movies)", mixed: true));
+                result.Add(DescribeCatalog(folder, "tvshows", $"{folder.Name} (Shows)", mixed: true));
             }
-
-            result.Add(new CatalogLibrary
+            else if (type is not null)
             {
-                Id = id.ToString("N"),
-                Name = folder.Name,
-                CollectionType = type,
-                ItemCount = GetLibrary(folder, type).Items.Count
-            });
+                result.Add(DescribeCatalog(folder, type, folder.Name, mixed: false));
+            }
         }
 
         return result;
+    }
+
+    private CatalogLibrary DescribeCatalog(CollectionFolder folder, string type, string name, bool mixed) => new()
+    {
+        Id = CatalogId(folder.Id, mixed ? type : null),
+        Name = name,
+        CollectionType = type,
+        ItemCount = GetLibrary(folder, type).Items.Count
+    };
+
+    // Keep typed-library IDs unchanged. Mixed libraries use two stable, alphanumeric IDs understood by v1 importers.
+    private static string CatalogId(Guid libraryId, string? mixedType) => mixedType + libraryId.ToString("N");
+
+    internal static bool TryParseCatalogId(string? catalogId, out Guid libraryId, out string? mixedType)
+    {
+        mixedType = null;
+        if (Guid.TryParse(catalogId, out libraryId))
+        {
+            return true;
+        }
+
+        if (catalogId?.StartsWith("movies", StringComparison.Ordinal) == true)
+        {
+            mixedType = "movies";
+        }
+        else if (catalogId?.StartsWith("tvshows", StringComparison.Ordinal) == true)
+        {
+            mixedType = "tvshows";
+        }
+
+        return mixedType is not null && Guid.TryParseExact(catalogId.AsSpan(mixedType.Length), "N", out libraryId);
     }
 
     /// <summary>
@@ -160,17 +189,23 @@ public sealed class CatalogService
     /// </summary>
     /// <param name="peer">Friend.</param>
     /// <param name="libraryId">Library id.</param>
+    /// <param name="mixedType">Type of the requested mixed-library catalog, or null for a dedicated library.</param>
     /// <param name="start">Start index.</param>
     /// <param name="limit">Page size.</param>
     /// <returns>The page, or null if the library is not shared with this friend.</returns>
-    public CatalogPage? GetPage(PeerRecord peer, Guid libraryId, int start, int limit)
+    public CatalogPage? GetPage(PeerRecord peer, Guid libraryId, int start, int limit, string? mixedType = null)
     {
         if (!peer.SharedLibraryIds.Contains(libraryId) || _libraryManager.GetItemById(libraryId) is not CollectionFolder folder)
         {
             return null;
         }
 
-        var type = ToFederatedType(folder.CollectionType);
+        var type = (folder.CollectionType, mixedType) switch
+        {
+            (null, "movies" or "tvshows") => mixedType,
+            (_, null) => ToFederatedType(folder.CollectionType),
+            _ => null
+        };
         if (type is null)
         {
             return null;
@@ -193,7 +228,7 @@ public sealed class CatalogService
 
         return new CatalogPage
         {
-            LibraryId = libraryId.ToString("N"),
+            LibraryId = CatalogId(libraryId, mixedType),
             Start = start,
             Total = library.Items.Count,
             Version = library.Version,
@@ -225,20 +260,22 @@ public sealed class CatalogService
             return false;
         }
 
-        return _libraryManager.GetCollectionFolders(item).Any(f => peer.SharedLibraryIds.Contains(f.Id));
+        return _libraryManager.GetCollectionFolders(item).Any(f => peer.SharedLibraryIds.Contains(f.Id)
+            && (f is not CollectionFolder { CollectionType: null } || item is Movie or Series or Season or Episode));
     }
 
     private static string? FormatDate(DateTime? date) => date?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
 
     private CachedLibrary GetLibrary(CollectionFolder folder, string type)
     {
-        if (_cache.TryGetValue(folder.Id, out var cached) && DateTime.UtcNow - cached.BuiltAt < CacheTtl)
+        var key = (folder.Id, type);
+        if (_cache.TryGetValue(key, out var cached) && DateTime.UtcNow - cached.BuiltAt < CacheTtl)
         {
             return cached;
         }
 
         var built = BuildLibrary(folder, type);
-        _cache[folder.Id] = built;
+        _cache[key] = built;
         return built;
     }
 

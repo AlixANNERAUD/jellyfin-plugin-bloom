@@ -34,7 +34,8 @@ what you share. Then:
 
 - **Their movies and shows are in your libraries.** They come with posters, summaries, cast and subtitles, and
   are mixed with yours or kept in a separate library, as you prefer. Libraries are matched by type, so their
-  "Films" land in your "Movies". Your users have nothing to set up.
+  "Films" land in your "Movies". A shared Mixed Movies and Shows library is offered as separate movie and show
+  imports. Your users have nothing to set up.
 - **Playback comes from your friend's server.** Nothing is copied: Bloom only writes small `.strm`, `.nfo` and
   image files. Players stream directly from your friend, or through your server when it has to transcode.
 - **It works in every Jellyfin app**: web, Android TV, iOS, Swiftfin, Findroid, Infuse… A friend's movie is an

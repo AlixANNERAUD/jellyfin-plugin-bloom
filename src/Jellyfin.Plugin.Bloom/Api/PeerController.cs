@@ -214,12 +214,12 @@ public class PeerController : ControllerBase
             return verified.Error;
         }
 
-        if (!Guid.TryParse(library, out var libraryId))
+        if (!CatalogService.TryParseCatalogId(library, out var libraryId, out var mixedType))
         {
             return SignedError(StatusCodes.Status400BadRequest, "InvalidLibrary", verified.Nonce!);
         }
 
-        var page = _catalog.GetPage(verified.Peer!, libraryId, start, limit);
+        var page = _catalog.GetPage(verified.Peer!, libraryId, start, limit, mixedType);
         return page is null
             ? SignedError(StatusCodes.Status404NotFound, "LibraryNotShared", verified.Nonce!)
             : Signed(page, verified.Nonce!);

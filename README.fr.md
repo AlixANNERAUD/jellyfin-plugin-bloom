@@ -34,7 +34,8 @@ choisit ce qu'on partage. Ensuite :
 
 - **Leurs films et séries sont dans vos bibliothèques.** Avec affiches, résumés, acteurs et sous-titres, mélangés
   aux vôtres ou dans une bibliothèque à part, au choix. Les bibliothèques sont associées par type : leurs « Movies »
-  arrivent dans vos « Films ». Vos utilisateurs n'ont rien à régler.
+  arrivent dans vos « Films ». Si un ami partage une bibliothèque mixte, ses films et ses séries sont proposés
+  comme deux imports distincts. Vos utilisateurs n'ont rien à régler.
 - **La lecture vient du serveur de votre ami.** Rien n'est copié : Bloom n'écrit que de petits fichiers `.strm`,
   `.nfo` et des images. Les lecteurs lisent directement chez votre ami, ou via votre serveur quand il faut transcoder.
 - **Ça marche dans toutes les applis Jellyfin** : web, Android TV, iOS, Swiftfin, Findroid, Infuse… Un film d'ami

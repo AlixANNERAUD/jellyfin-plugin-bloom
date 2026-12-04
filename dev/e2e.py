@@ -158,7 +158,7 @@ def wait_up(base):
     raise SystemExit("serveur injoignable: " + base)
 
 
-def setup_server(key):
+def setup_server(key, mixed=False):
     srv = SERVERS[key]
     base = srv["host"]
     info = wait_up(base)
@@ -181,10 +181,16 @@ def setup_server(key):
     _, folders = request(base, "GET", "/Library/VirtualFolders", token=srv["token"])
     names = {f["Name"] for f in folders}
     movies_name, shows_name = srv["libs"]
-    for name, ctype, path in ((movies_name, "movies", "/media/movies"), (shows_name, "tvshows", "/media/shows")):
+    libraries = [(movies_name, "movies", ["/media/movies"]), (shows_name, "tvshows", ["/media/shows"])]
+    if mixed:
+        libraries = [("Mixed", None, ["/media/movies", "/media/shows"])]
+    for name, ctype, paths in libraries:
         if name not in names:
-            q = urllib.parse.urlencode({"name": name, "collectionType": ctype, "paths": path, "refreshLibrary": "true"})
-            status, res = request(base, "POST", "/Library/VirtualFolders?" + q, {"LibraryOptions": {"EnableRealtimeMonitor": False}}, token=srv["token"])
+            params = {"name": name, "refreshLibrary": "true"}
+            if ctype is not None:
+                params["collectionType"] = ctype
+            options = {"PathInfos": [{"Path": path} for path in paths], "EnableRealtimeMonitor": False}
+            status, res = request(base, "POST", "/Library/VirtualFolders?" + urllib.parse.urlencode(params), {"LibraryOptions": options}, token=srv["token"])
             assert status in (200, 204), res
 
 
@@ -219,6 +225,45 @@ def titles(key, types):
 
 def episodes(key):
     return sorted("%s S%02dE%02d" % (i["SeriesName"], i.get("ParentIndexNumber", 0), i.get("IndexNumber", 0)) for i in items(key, "Episode"))
+
+
+def test_mixed_library():
+    for key, srv in SERVERS.items():
+        setup_server(key, mixed=key == "alice")
+        api(key, "POST", "/Library/Refresh")
+        wait_idle(key)
+        code, _ = api(key, "POST", "/Bloom/Admin/Settings", {"PublicUrl": srv["internal"], "ServerName": srv["name"]})
+        assert code == 204
+
+    _, alice = api("alice", "GET", "/Bloom/Admin/Status")
+    library, = alice["ShareableLibraries"]
+    assert (library["Name"], library["CollectionType"]) == ("Mixed", "mixed")
+    code, invite = api("alice", "POST", "/Bloom/Admin/Invites", {"SharedLibraryIds": [library["Id"]]})
+    assert code == 200, invite
+    code, peer = api("bob", "POST", "/Bloom/Admin/Invites/Accept", {"Code": invite["Code"], "SharedLibraryIds": []})
+    assert code == 200, peer
+    sync = f"/Bloom/Admin/Peers/{peer['Id']}/Sync"
+    code, result = api("bob", "POST", sync)
+    assert code == 200, result
+    wait_idle("bob")
+
+    _, bob = api("bob", "GET", "/Bloom/Admin/Status")
+    imports = bob["Peers"][0]["Imports"]
+    assert {i["CollectionType"]: i["TargetLibrary"] for i in imports} == {"movies": "Movies", "tvshows": "TV Shows"}, imports
+    assert len({i["RemoteLibraryId"] for i in imports}) == 2, imports
+    assert "Le Grand Test" in titles("bob", "Movie")
+    assert "Série de Test S01E02" in episodes("bob")
+
+    _, alice = api("alice", "GET", "/Bloom/Admin/Status")
+    bob_id = alice["Peers"][0]["Id"]
+    code, _ = api("alice", "POST", f"/Bloom/Admin/Peers/{bob_id}", {"SharedLibraryIds": []})
+    assert code == 204
+    code, result = api("bob", "POST", sync)
+    assert code == 200, result
+    wait_idle("bob")
+    assert "Le Grand Test" not in titles("bob", "Movie")
+    assert "Série de Test S01E02" not in episodes("bob")
+    print("Mixed-library sharing and unsharing passed.")
 
 
 def main():
@@ -646,4 +691,7 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    if os.environ.get("MIXED") == "1":
+        test_mixed_library()
+    else:
+        main()
