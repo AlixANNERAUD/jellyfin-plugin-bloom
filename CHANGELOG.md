@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.3.3
+
+- You can share a *Mixed movies and shows* library. Your friends see it as two libraries, its movies and its
+  shows, which land in their movie and show libraries like any other. Only its movies and shows are shared, not
+  the rest of what it holds. Friends on an older Bloom can import it too.
+
 ## 0.3.2
 
 - Sonarr: friends' shows that Bloom adds no longer monitor their future seasons (Sonarr's default). Nothing was
