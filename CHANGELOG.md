@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.4.3
+
+- A friend's movies or shows can go into one of your *Mixed Movies and Shows* libraries: it is offered next to
+  your movie or show libraries in *My friends*. Bloom never deletes a mixed library, even when you take its last
+  friend's folder out of it, and still finds it if you rename it.
+
 ## 0.4.2
 
 - Friend poster badges now show reliably even when the friend's catalog had no poster:
