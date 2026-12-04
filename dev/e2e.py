@@ -364,9 +364,13 @@ def test_mixed_library():
     _, alice = api("alice", "GET", "/Bloom/Admin/Status")
     library, = alice["ShareableLibraries"]
     assert (library["Name"], library["CollectionType"]) == ("Mixed", "mixed")
+    assert {"Name": "Mixed", "CollectionType": "mixed"} in alice["MergeTargets"]
     code, invite = api("alice", "POST", "/Bloom/Admin/Invites", {"SharedLibraryIds": [library["Id"]]})
     assert code == 200, invite
-    code, peer = api("bob", "POST", "/Bloom/Admin/Invites/Accept", {"Code": invite["Code"], "SharedLibraryIds": []})
+    _, bob = api("bob", "GET", "/Bloom/Admin/Status")
+    code, peer = api("bob", "POST", "/Bloom/Admin/Invites/Accept", {
+        "Code": invite["Code"], "SharedLibraryIds": [lib["Id"] for lib in bob["ShareableLibraries"]]
+    })
     assert code == 200, peer
     sync = f"/Bloom/Admin/Peers/{peer['Id']}/Sync"
     code, result = api("bob", "POST", sync)
@@ -382,6 +386,29 @@ def test_mixed_library():
 
     _, alice = api("alice", "GET", "/Bloom/Admin/Status")
     bob_id = alice["Peers"][0]["Id"]
+    code, result = api("alice", "POST", f"/Bloom/Admin/Peers/{bob_id}/Sync")
+    assert code == 200, result
+    wait_idle("alice")
+    _, alice = api("alice", "GET", "/Bloom/Admin/Status")
+    imports = alice["Peers"][0]["Imports"]
+    assert {i["CollectionType"]: i["Mode"] for i in imports} == {"movies": "Separate", "tvshows": "Separate"}, imports
+    code, result = api("alice", "POST", f"/Bloom/Admin/Peers/{bob_id}", {"Imports": [
+        {"RemoteLibraryId": i["RemoteLibraryId"], "Mode": "Merge", "TargetLibrary": "Mixed"} for i in imports
+    ]})
+    assert code == 204, result
+    code, result = api("alice", "POST", f"/Bloom/Admin/Peers/{bob_id}/Sync")
+    assert code == 200, result
+    wait_idle("alice")
+    _, alice = api("alice", "GET", "/Bloom/Admin/Status")
+    imports = alice["Peers"][0]["Imports"]
+    assert {i["CollectionType"]: (i["Mode"], i["TargetLibrary"]) for i in imports} == {
+        "movies": ("Merge", "Mixed"), "tvshows": ("Merge", "Mixed")
+    }, imports
+    _, folders = api("alice", "GET", "/Library/VirtualFolders")
+    mixed, = folders
+    assert mixed["Name"] == "Mixed" and len(mixed["Locations"]) == 4, folders
+    assert "Le Film de Bob" in titles("alice", "Movie")
+
     code, _ = api("alice", "POST", f"/Bloom/Admin/Peers/{bob_id}", {"SharedLibraryIds": []})
     assert code == 204
     code, result = api("bob", "POST", sync)
@@ -389,7 +416,39 @@ def test_mixed_library():
     wait_idle("bob")
     assert "Le Grand Test" not in titles("bob", "Movie")
     assert "Série de Test S01E02" not in episodes("bob")
-    print("Mixed-library sharing and unsharing passed.")
+
+    # A renamed mixed library is still the merge target, even with only one imported path left.
+    shows = next(i for i in imports if i["CollectionType"] == "tvshows")
+    peer_path = f"/Bloom/Admin/Peers/{bob_id}"
+    code, result = api("alice", "POST", peer_path, {"Imports": [
+        {"RemoteLibraryId": shows["RemoteLibraryId"], "Mode": "Ignore"}
+    ]})
+    assert code == 204, result
+    code, result = api("alice", "POST", f"{peer_path}/Sync")
+    assert code == 200, result
+    wait_idle("alice")
+    for path in ("/media/movies", "/media/shows"):
+        query = urllib.parse.urlencode({"name": "Mixed", "path": path})
+        assert api("alice", "DELETE", "/Library/VirtualFolders/Paths?" + query)[0] == 204
+    assert api("alice", "POST", "/Library/VirtualFolders/Name?name=Mixed&newName=Renamed")[0] == 204
+    _, folders = api("alice", "GET", "/Library/VirtualFolders")
+    mixed, = folders
+    assert mixed["Name"] == "Renamed" and len(mixed["Locations"]) == 1, folders
+    code, result = api("alice", "POST", f"{peer_path}/Sync")
+    assert code == 200, result
+    wait_idle("alice")
+    _, alice = api("alice", "GET", "/Bloom/Admin/Status")
+    movies = next(i for i in alice["Peers"][0]["Imports"] if i["CollectionType"] == "movies")
+    assert movies["TargetLibrary"] == "Renamed", movies
+    assert api("alice", "POST", peer_path, {"Imports": [
+        {"RemoteLibraryId": movies["RemoteLibraryId"], "Mode": "Ignore"}
+    ]})[0] == 204
+    assert api("alice", "POST", f"{peer_path}/Sync")[0] == 200
+    wait_idle("alice")
+    _, folders = api("alice", "GET", "/Library/VirtualFolders")
+    mixed, = folders
+    assert mixed["Name"] == "Renamed" and not mixed["Locations"], folders
+    print("Mixed-to-specific and specific-to-mixed imports passed.")
 
 
 def main():

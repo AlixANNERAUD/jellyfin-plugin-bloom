@@ -56,6 +56,10 @@ public sealed class LibraryIntegration
             .Select(f => (f.Name, f.CollectionType?.ToString(), f.Locations ?? []))
             .ToList();
 
+    internal static bool CanMergeInto(string? targetType, string collectionType)
+        => collectionType is "movies" or "tvshows"
+            && (targetType is null || string.Equals(targetType, collectionType, StringComparison.OrdinalIgnoreCase));
+
     /// <summary>
     /// Makes sure <paramref name="directory"/> is part of the right library according to <paramref name="import"/>.
     /// </summary>
@@ -73,13 +77,13 @@ public sealed class LibraryIntegration
         // A dedicated library we created but whose name we lost (crash, failed sync): adopt it back.
         if (import.Mode == ImportMode.Separate && !folders.Any(f => string.Equals(f.Name, import.CreatedLibrary, StringComparison.Ordinal)))
         {
-            import.CreatedLibrary = holders.FirstOrDefault(h => OnlyHolds(h, directory))?.Name;
+            import.CreatedLibrary = holders.FirstOrDefault(h => IsDedicatedHolder(h, directory))?.Name;
         }
 
         // The admin renamed the library we merge into: it still holds our folder, under its new name.
         if (import.Mode == ImportMode.Merge && !folders.Any(f => string.Equals(f.Name, import.TargetLibrary, StringComparison.Ordinal)))
         {
-            var renamed = holders.FirstOrDefault(h => h.CollectionType == ToOptions(import.CollectionType) && !OnlyHolds(h, directory));
+            var renamed = holders.FirstOrDefault(h => CanMergeInto(h.CollectionType?.ToString(), import.CollectionType) && !IsDedicatedHolder(h, directory));
             if (renamed is null)
             {
                 // Deleted, not renamed: leave everything as it is and let the admin pick another library.
@@ -185,8 +189,9 @@ public sealed class LibraryIntegration
             comparison);
     }
 
-    private static bool OnlyHolds(VirtualFolderInfo folder, string directory)
-        => folder.Locations.Length > 0 && folder.Locations.All(l => SamePath(l, directory));
+    // Bloom creates type-specific libraries. A mixed library always belongs to the admin.
+    private static bool IsDedicatedHolder(VirtualFolderInfo folder, string directory)
+        => folder.CollectionType is not null && folder.Locations.Length > 0 && folder.Locations.All(l => SamePath(l, directory));
 
     private static CollectionTypeOptions ToOptions(string collectionType)
         => collectionType == "tvshows" ? CollectionTypeOptions.tvshows : CollectionTypeOptions.movies;
@@ -194,7 +199,7 @@ public sealed class LibraryIntegration
     private async Task DetachFromAsync(VirtualFolderInfo holder, string directory, ImportRecord import)
     {
         // A library holding nothing but this friend's folder would be left empty: remove it entirely.
-        if (OnlyHolds(holder, directory))
+        if (IsDedicatedHolder(holder, directory))
         {
             _logger.LogInformation("Bloom: removing library {Library}", holder.Name);
             await _libraryManager.RemoveVirtualFolder(holder.Name, false).ConfigureAwait(false);

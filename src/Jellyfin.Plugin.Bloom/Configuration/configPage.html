@@ -1010,7 +1010,9 @@
             }
 
             function importSelect(peer, imp) {
-                var targets = state.MergeTargets.filter(function (target) { return target.CollectionType === imp.CollectionType; });
+                var targets = state.MergeTargets.filter(function (target) {
+                    return target.CollectionType === imp.CollectionType || target.CollectionType === 'mixed';
+                });
                 var current = imp.Mode === 'Merge' ? 'merge:' + (imp.TargetLibrary || '') : (imp.Mode === 'Separate' ? 'separate' : 'ignore');
                 var options = targets.map(function (target) {
                     var v = 'merge:' + target.Name;

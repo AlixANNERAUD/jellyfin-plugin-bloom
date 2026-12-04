@@ -124,7 +124,7 @@ public class AdminController : ControllerBase
             ShareableLibraries = _catalog.GetLocalShareableLibraries(),
             MergeTargets = _libraries.ListLibraries()
                 .Where(l => l.Locations.Length == 0 || l.Locations.Any(x => !_catalog.IsFederatedPath(x)))
-                .Select(l => new { l.Name, l.CollectionType }),
+                .Select(l => new { l.Name, CollectionType = l.CollectionType ?? "mixed" }),
             Invites = state.Invites.Where(i => i.ExpiresUtc > DateTime.UtcNow).Select(i => new { i.Label, i.ExpiresUtc, i.SharedLibraryIds }),
             Peers = state.Peers.OrderBy(p => p.ShownName(), StringComparer.CurrentCultureIgnoreCase).Select(p => new
             {
@@ -423,7 +423,7 @@ public class AdminController : ControllerBase
                 if (change.Mode == ImportMode.Merge)
                 {
                     var target = mergeTargets.FirstOrDefault(l => l.Name == change.TargetLibrary);
-                    if (target.Name is null || !string.Equals(target.CollectionType, import.CollectionType, StringComparison.OrdinalIgnoreCase))
+                    if (target.Name is null || !LibraryIntegration.CanMergeInto(target.CollectionType, import.CollectionType))
                     {
                         error = Text.Get("WrongLibraryType", change.TargetLibrary, Text.Get(import.CollectionType == "tvshows" ? "ShowsType" : "MoviesType"));
                         continue;
