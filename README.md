@@ -51,7 +51,9 @@ what you share. Then:
   resuming.
 - **No duplicates.** If you already have exactly the same file, it is not imported. If you have the movie or
   episode in another quality, your friend's copy becomes a **version** in Jellyfin's version picker ("Alice
-  4K"), and yours stays the default. In a show, only the episodes you're missing are added.
+  4K"), and yours stays the default. When several friends have a movie or episode you don't, it shows once, with
+  a version for each of them (the best one plays by default), and its badge names them all ("Alice · Carol"). In
+  a show, only the episodes you're missing are added.
 - **It stays up to date.** When a friend adds something, their server tells yours, which updates within minutes.
   A full sync also runs every 6 hours.
 - **Radarr, Sonarr and Jellyseerr know what your friends have** (optional): they don't download it a second time.

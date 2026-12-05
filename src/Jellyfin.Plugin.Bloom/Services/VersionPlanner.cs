@@ -45,6 +45,34 @@ public static class VersionPlanner
         return plan;
     }
 
+    /// <summary>
+    /// Lists the copies of each movie that only friends have and that is shown as one item: the one played by default
+    /// first, then the others from the best to the worst.
+    /// </summary>
+    /// <param name="movies">Every movie of the library, alternate versions included.</param>
+    /// <param name="plan">The plan of <see cref="Plan"/>.</param>
+    /// <returns>For every copy of such a movie, all its copies in order.</returns>
+    public static Dictionary<Guid, List<Guid>> FriendsOnlyGroups(IReadOnlyList<VersionCandidate> movies, IReadOnlyDictionary<Guid, Guid?> plan)
+    {
+        var byId = movies.ToDictionary(m => m.Id);
+        var result = new Dictionary<Guid, List<Guid>>();
+        foreach (var group in plan.Where(p => p.Value is not null).GroupBy(p => p.Value!.Value))
+        {
+            if (!byId.TryGetValue(group.Key, out var primary) || !primary.Federated)
+            {
+                continue;
+            }
+
+            var members = group.Select(p => byId[p.Key]).OrderByDescending(m => m.Width).ThenBy(m => m.Id).Select(m => m.Id).Prepend(primary.Id).ToList();
+            foreach (var id in members)
+            {
+                result[id] = members;
+            }
+        }
+
+        return result;
+    }
+
     private static VersionCandidate PickPrimary(List<VersionCandidate> group)
     {
         var ids = group.Select(m => m.Id).ToHashSet();

@@ -285,6 +285,95 @@ public sealed class MediaWriterTests : IDisposable
         Assert.True(Darkest("poster.jpg", 552) > 185, "original poster expected");
     }
 
+    [Fact]
+    public async Task ACopySeveralFriendsHaveNamesThemAllOnItsBadge()
+    {
+        string? shared = null;
+        var videos = new List<string>();
+        var downloads = new List<RemoteFile>();
+        MediaWriter NewWriter(PeerSyncState state, string library) => new(
+            Path.Combine(_dir.FullName, library),
+            library + "/",
+            state,
+            (file, path, _) =>
+            {
+                downloads.Add(file);
+                File.WriteAllText(path, file.Kind);
+                return Task.FromResult(true);
+            },
+            NullLogger.Instance)
+        {
+            Badge = new BadgeSpec("Alice", BadgeStyle.Glass, 0x007AFF),
+            SharedLabel = video =>
+            {
+                videos.Add(video);
+                return shared;
+            }
+        };
+
+        var state = new PeerSyncState();
+        var movie = Movie("aaaaaaaaaaaa", "Conclave", 2024, "974576");
+        var series = new CatalogItem { Id = "s1", Type = "Series", Name = "Kaamelott", Year = 2005, ProviderIds = new() { ["Tvdb"] = "79175" } };
+        var episode = new CatalogItem
+        {
+            Id = "e1", Type = "Episode", Name = "Ep 1", SeriesId = "s1", ParentIndexNumber = 1, IndexNumber = 1, StreamToken = "te1",
+            Images = [new CatalogImage { Type = "Primary", Tag = "1", Ext = ".jpg" }]
+        };
+        await NewWriter(state, "films").WriteAsync("movies", [movie], Url, "Alice", null, CancellationToken.None);
+        await NewWriter(state, "series").WriteAsync("tvshows", [series, episode], Url, "Alice", null, CancellationToken.None);
+        Assert.Equal(["Conclave (2024) [tmdbid-974576]/Conclave (2024) - Alice", "Kaamelott (2005) [tvdbid-79175]/Season 01/Kaamelott S01E01 - Alice"], videos);
+        Assert.Contains(state.Files, f => f.Key.EndsWith("/poster.jpg", StringComparison.Ordinal) && f.Value.EndsWith(":Alice", StringComparison.Ordinal));
+
+        // Once Carol has it too, the poster and the episode image are fetched again and drawn with both names; nothing else.
+        shared = "Alice · Carol";
+        downloads.Clear();
+        await NewWriter(state, "films").WriteAsync("movies", [movie], Url, "Alice", null, CancellationToken.None);
+        await NewWriter(state, "series").WriteAsync("tvshows", [series, episode], Url, "Alice", null, CancellationToken.None);
+        Assert.Equal(["Alice · Carol", "Alice · Carol"], downloads.Select(d => d.Badge?.Label));
+        Assert.Equal([0x007AFFu, 0x007AFFu], downloads.Select(d => d.Badge!.Color));
+        Assert.Contains(state.Files, f => f.Key.EndsWith("/poster.jpg", StringComparison.Ordinal) && f.Value.EndsWith(":Alice · Carol", StringComparison.Ordinal));
+    }
+
+    [Theory]
+    [InlineData(new[] { "Alice" }, "Alice")]
+    [InlineData(new[] { "Quentin", "Alix" }, "Quentin · Alix")]
+    [InlineData(new[] { "Quentin", "Alix", "Simon" }, "Quentin · Alix +1")]
+    [InlineData(new[] { "Le serveur de Jean-Michel", "Alix" }, "Le serveur de… +1")]
+    [InlineData(new[] { "Le serveur de Jean-Michel" }, "Le serveur de Jea…")]
+    [InlineData(new[] { "Alice", "  ", "Bruno  Lee" }, "Alice · Bruno Lee")]
+    public void SeveralFriendsFitInOneBadge(string[] names, string expected)
+    {
+        Assert.Equal(expected, PosterBadge.GroupLabel(names));
+        Assert.True(new System.Globalization.StringInfo(PosterBadge.GroupLabel(names)).LengthInTextElements <= 18);
+    }
+
+    [Fact]
+    public void SharedCopiesTellWhichFriendsToDrawAgain()
+    {
+        var paths = new FederationPaths(_dir.FullName);
+        var shared = new SharedCopies(paths, NullLogger<SharedCopies>.Instance);
+        string? Name(string id) => id switch { "alice" => "Alice", "carol" => "Carol", _ => null };
+        const string AliceCopy = "alice/lib/Conclave (2024) [tmdbid-974576]/Conclave (2024) - Alice 1080p";
+        const string CarolCopy = "carol/lib/Conclave (2024) [tmdbid-974576]/Conclave (2024) - Carol 4K";
+
+        var changed = shared.Replace(new Dictionary<string, List<string>> { [AliceCopy] = ["carol", "alice"], [CarolCopy] = ["carol", "alice"] });
+
+        Assert.Equal(["alice", "carol"], changed.Order(StringComparer.Ordinal));
+        Assert.Equal("Carol · Alice", shared.Label(AliceCopy, Name));
+        Assert.Null(shared.Label("alice/lib/Other/Other - Alice", Name));
+
+        // Remembered across restarts; the same groups change nothing.
+        var reloaded = new SharedCopies(paths, NullLogger<SharedCopies>.Instance);
+        Assert.Equal("Carol · Alice", reloaded.Label(CarolCopy, Name));
+        Assert.Empty(reloaded.Replace(new Dictionary<string, List<string>> { [AliceCopy] = ["carol", "alice"], [CarolCopy] = ["carol", "alice"] }));
+
+        // Carol no longer has it: Alice's poster goes back to her name alone. A friend who is gone is not named.
+        Assert.Equal(["alice", "carol"], reloaded.Replace(new Dictionary<string, List<string>>()).Order(StringComparer.Ordinal));
+        Assert.Null(reloaded.Label(AliceCopy, Name));
+        reloaded.Replace(new Dictionary<string, List<string>> { [AliceCopy] = ["gone", "alice"] });
+        Assert.Null(reloaded.Label(AliceCopy, Name));
+    }
+
     [Theory]
     [MemberData(nameof(AllStyles))]
     public void EveryBadgeStyleDrawsOnPostersAndEpisodeImages(BadgeStyle style)

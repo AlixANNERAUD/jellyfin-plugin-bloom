@@ -56,6 +56,7 @@ public class PluginServiceRegistrator : IPluginServiceRegistrator
             });
         serviceCollection.AddSingleton<FriendVideoInfo>();
         serviceCollection.AddSingleton<FriendTrickplay>();
+        serviceCollection.AddSingleton<SharedCopies>();
         serviceCollection.AddSingleton<FederatedPosterBadger>();
         serviceCollection.AddSingleton<VersionLinker>();
         serviceCollection.AddSingleton<PeerWaker>();

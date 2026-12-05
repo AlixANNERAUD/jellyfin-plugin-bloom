@@ -409,6 +409,15 @@ def test_mixed_library():
     assert mixed["Name"] == "Mixed" and len(mixed["Locations"]) == 4, folders
     assert "Le Film de Bob" in titles("alice", "Movie")
 
+    # Bob's copies of what Alice has are versions of hers in her mixed library too, not a second movie or episode.
+    def versions(item):
+        _, info = api("alice", "POST", f"/Items/{item['Id']}/PlaybackInfo?userId={SERVERS['alice']['user']}", {})
+        return [(v["Protocol"], v["Name"]) for v in info["MediaSources"]]
+    two = [i for i in items("alice", "Movie") if i["Name"] == "Deux Versions"]
+    assert len(two) == 1 and versions(two[0])[0][0] == "File" and versions(two[0])[1:] == [("Http", "Bob SD")], [versions(i) for i in two]
+    e3 = [i for i in items("alice", "Episode") if (i.get("ParentIndexNumber"), i.get("IndexNumber")) == (1, 3)]
+    assert len(e3) == 1 and versions(e3[0])[0][0] == "File" and versions(e3[0])[1:] == [("Http", "Bob SD")], [versions(i) for i in e3]
+
     code, _ = api("alice", "POST", f"/Bloom/Admin/Peers/{bob_id}", {"SharedLibraryIds": []})
     assert code == 204
     code, result = api("bob", "POST", sync)

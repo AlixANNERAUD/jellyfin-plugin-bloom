@@ -33,6 +33,28 @@ public sealed class VersionPlannerTests
     }
 
     [Fact]
+    public void CopiesOnlyFriendsHaveAreListedTogetherTheDefaultOneFirst()
+    {
+        var bruno = Guid.Parse("00000000-0000-0000-0000-00000000000b");
+        var movies = new[]
+        {
+            Movie(Alice, true, 1280), Movie(bruno, true, 1920), Movie(Claire, true, 3840),
+            Movie(Mine, false, 1920, null, "tmdb:2"), Movie(MineToo, true, 3840, null, "tmdb:2")
+        };
+        var plan = VersionPlanner.Plan(movies, enabled: true);
+
+        var groups = VersionPlanner.FriendsOnlyGroups(movies, plan);
+
+        // Claire's 4K plays by default, then from the best to the worst; every copy knows the whole group.
+        Assert.Equal([Claire, bruno, Alice], groups[Alice]);
+        Assert.Same(groups[Alice], groups[Claire]);
+        Assert.Equal(3, groups.Count);
+
+        // A movie we have shows our poster: not listed. Nor anything when versions are not grouped.
+        Assert.Empty(VersionPlanner.FriendsOnlyGroups(movies, VersionPlanner.Plan(movies, enabled: false)));
+    }
+
+    [Fact]
     public void AnExistingGroupOfFriendsCopiesDoesNotMoveAround()
     {
         var plan = VersionPlanner.Plan([Movie(Alice, true, 1920), Movie(Claire, true, 3840, primary: Alice)], enabled: true);

@@ -314,6 +314,13 @@ public sealed partial class MediaWriter
     public bool OfferVersions { get; init; }
 
     /// <summary>
+    /// Gets the badge label of a movie or episode shown with other friends' copies ("Alice · Carol"), by the path of its
+    /// video in the library folder without extension ("Title (2010) [tmdbid-1]/Title (2010) - Alice 4K"); null when
+    /// it stands for this friend alone.
+    /// </summary>
+    public Func<string, string?>? SharedLabel { get; init; }
+
+    /// <summary>
     /// Gets an optional callback invoked with the full path of each poster badged by this writer.
     /// </summary>
     public Action<string>? OnBadged { get; init; }
@@ -637,7 +644,7 @@ public sealed partial class MediaWriter
             var folder = FolderName(movie, baseName, ["tmdb", "imdb"], used);
             desired[$"{folder}/{fileName}.strm"] = streamUrl(movie) + "\n";
             desired[$"{folder}/{fileName}.nfo"] = NfoBuilder.Movie(movie, peerName);
-            AddImages(desired, movie, folder, MovieImageNames, Badge);
+            AddImages(desired, movie, folder, MovieImageNames, BadgeOf($"{folder}/{fileName}"));
             AddSubtitles(desired, movie, folder, fileName);
             AddTrickplay(desired, movie, $"{folder}/{fileName}");
             result.Imported++;
@@ -727,7 +734,7 @@ public sealed partial class MediaWriter
                 desired[$"{seasonDir}/{name}.nfo"] = NfoBuilder.Episode(episode, series.Name);
                 foreach (var image in episode.Images.Where(i => i.Type == "Primary"))
                 {
-                    desired[$"{seasonDir}/{name}-thumb{SafeExt(image.Ext, ImageExtensions, ".jpg")}"] = new RemoteFile(episode.Id, image.Type, image.Tag, Badge, PortraitCard: false);
+                    desired[$"{seasonDir}/{name}-thumb{SafeExt(image.Ext, ImageExtensions, ".jpg")}"] = new RemoteFile(episode.Id, image.Type, image.Tag, BadgeOf($"{seasonDir}/{name}"), PortraitCard: false);
                 }
 
                 AddSubtitles(desired, episode, seasonDir, name);
@@ -736,6 +743,11 @@ public sealed partial class MediaWriter
             }
         }
     }
+
+    // Only one copy's image is shown for a movie or episode several friends have: its badge names them all.
+    private BadgeSpec? BadgeOf(string video) => Badge is not null && SharedLabel?.Invoke(video) is { Length: > 0 } label
+        ? Badge with { Label = label }
+        : Badge;
 
     private string FullPath(string rel) => Path.Combine(_libDir, rel.Replace('/', Path.DirectorySeparatorChar));
 

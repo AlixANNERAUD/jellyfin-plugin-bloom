@@ -29,6 +29,8 @@ public sealed class VersionLinker : ILibraryPostScanTask
     private readonly FederationStore _store;
     private readonly FriendVideoInfo _videoInfo;
     private readonly ArrSync _arr;
+    private readonly SharedCopies _shared;
+    private readonly SyncService _sync;
     private readonly ILogger<VersionLinker> _logger;
 
     /// <summary>
@@ -39,10 +41,22 @@ public sealed class VersionLinker : ILibraryPostScanTask
     /// <param name="store">Federation store.</param>
     /// <param name="videoInfo">Gives Jellyfin the video details of friends' items.</param>
     /// <param name="arr">Tells Radarr and Sonarr what friends have.</param>
+    /// <param name="shared">Friends' copies shown as one item, whose badges name all their friends.</param>
+    /// <param name="sync">Syncs friends whose badges must be drawn again.</param>
     /// <param name="logger">Logger.</param>
-    public VersionLinker(ILibraryManager libraryManager, CatalogService catalog, FederationStore store, FriendVideoInfo videoInfo, ArrSync arr, ILogger<VersionLinker> logger)
+    public VersionLinker(
+        ILibraryManager libraryManager,
+        CatalogService catalog,
+        FederationStore store,
+        FriendVideoInfo videoInfo,
+        ArrSync arr,
+        SharedCopies shared,
+        SyncService sync,
+        ILogger<VersionLinker> logger)
     {
         _arr = arr;
+        _shared = shared;
+        _sync = sync;
         _libraryManager = libraryManager;
         _catalog = catalog;
         _store = store;
@@ -86,22 +100,34 @@ public sealed class VersionLinker : ILibraryPostScanTask
             }
 
             var enabled = _store.Snapshot().Settings.GroupVersions;
+            var shared = new Dictionary<string, List<string>>(StringComparer.Ordinal);
+            var complete = true;
             foreach (var info in _libraryManager.GetVirtualFolders())
             {
                 cancellationToken.ThrowIfCancellationRequested();
-                if (Guid.TryParse(info.ItemId, out var id)
-                    && _libraryManager.GetItemById(id) is CollectionFolder folder
-                    && CatalogService.ToFederatedType(folder.CollectionType) is string type)
+                if (!Guid.TryParse(info.ItemId, out var id) || _libraryManager.GetItemById(id) is not CollectionFolder folder)
+                {
+                    continue;
+                }
+
+                foreach (var type in LinkedTypes(folder.CollectionType))
                 {
                     try
                     {
-                        await LinkLibraryAsync(folder, type, enabled, cancellationToken).ConfigureAwait(false);
+                        await LinkLibraryAsync(folder, type, enabled, shared, cancellationToken).ConfigureAwait(false);
                     }
                     catch (Exception ex) when (ex is not OperationCanceledException)
                     {
                         _logger.LogError(ex, "Bloom: could not group the versions of {Library}", folder.Name);
+                        complete = false;
                     }
                 }
+            }
+
+            // A library that failed would look like it has no shared copies left: keep the previous ones until it works.
+            if (complete)
+            {
+                RedrawSharedBadges(shared);
             }
         }
         finally
@@ -109,6 +135,16 @@ public sealed class VersionLinker : ILibraryPostScanTask
             Gate.Release();
         }
     }
+
+    /// <summary>
+    /// What is grouped in a library: its movies, its episodes, or both in a mixed library (friends' movies and shows
+    /// can be imported there).
+    /// </summary>
+    /// <param name="collectionType">The library's type (null: mixed movies and shows).</param>
+    /// <returns>"movies", "tvshows", both or none.</returns>
+    internal static string[] LinkedTypes(CollectionType? collectionType) => collectionType is null
+        ? ["movies", "tvshows"]
+        : CatalogService.ToFederatedType(collectionType) is string type ? [type] : [];
 
     private static DtoOptions Light(bool providerIds) => new(false)
     {
@@ -156,7 +192,31 @@ public sealed class VersionLinker : ILibraryPostScanTask
         });
     }
 
-    private async Task LinkLibraryAsync(CollectionFolder folder, string type, bool enabled, CancellationToken cancellationToken)
+    /// <summary>
+    /// Records which friends' copies are shown as one item, and syncs again the friends whose badges no longer name the
+    /// right friends: their posters are downloaded again and drawn with the new names.
+    /// </summary>
+    private void RedrawSharedBadges(Dictionary<string, List<string>> shared)
+    {
+        var changed = _shared.Replace(shared);
+        var state = _store.Snapshot();
+        if (changed.Count == 0 || !state.Settings.BadgePosters)
+        {
+            return;
+        }
+
+        var now = DateTime.UtcNow;
+        foreach (var peer in state.Peers.Where(p => changed.Contains(p.Id) && p.Enabled && !p.RevokedByPeer))
+        {
+            // A friend whose server sleeps is not woken up for a badge: its posters follow at its next sync.
+            if (!peer.IsAsleep(now))
+            {
+                _sync.QueueSync(peer.Id, TimeSpan.FromSeconds(10));
+            }
+        }
+    }
+
+    private async Task LinkLibraryAsync(CollectionFolder folder, string type, bool enabled, Dictionary<string, List<string>> shared, CancellationToken cancellationToken)
     {
         var movies = type == "movies" ? Query(folder, BaseItemKind.Movie, true) : Query(folder, BaseItemKind.Episode, false);
         if (!movies.Any(m => _catalog.IsFederatedPath(m.Path)))
@@ -180,6 +240,16 @@ public sealed class VersionLinker : ILibraryPostScanTask
         var plan = VersionPlanner.Plan(candidates, enabled);
 
         var light = movies.ToDictionary(m => m.Id);
+
+        // A movie only friends have shows one copy's poster: every copy's badge names all the friends who have it.
+        foreach (var (copyId, members) in VersionPlanner.FriendsOnlyGroups(candidates, plan))
+        {
+            var friends = members.Select(m => _catalog.PeerIdOf(light[m].Path)).OfType<string>().Distinct(StringComparer.Ordinal).ToList();
+            if (friends.Count > 1 && _catalog.FederatedKey(light[copyId].Path) is string key)
+            {
+                shared[key] = friends;
+            }
+        }
 
         // The list above is partial (no images, locked fields...): saving it would erase them.
         // Only full items, loaded one by one, are edited and saved.

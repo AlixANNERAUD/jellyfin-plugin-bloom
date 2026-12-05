@@ -95,6 +95,24 @@ public sealed class CatalogService
         return end > 0 ? rest[..end] : null;
     }
 
+    /// <summary>
+    /// Names a friend's movie or episode across syncs and scans: its path under the media root, without extension and
+    /// with '/' separators ("&lt;friend id&gt;/&lt;library&gt;/&lt;folder&gt;/&lt;file&gt;").
+    /// </summary>
+    /// <param name="path">Path of the item's video (.strm).</param>
+    /// <returns>The key, or null for our own items.</returns>
+    public string? FederatedKey(string? path)
+    {
+        if (!IsFederatedPath(path))
+        {
+            return null;
+        }
+
+        var rest = path![MediaRootPrefix().Length..];
+        var ext = Path.GetExtension(rest);
+        return (ext.Length > 0 ? rest[..^ext.Length] : rest).Replace(Path.DirectorySeparatorChar, '/');
+    }
+
     private string MediaRootPrefix() => _store.GetMediaRoot().TrimEnd(Path.DirectorySeparatorChar) + Path.DirectorySeparatorChar;
 
     /// <summary>

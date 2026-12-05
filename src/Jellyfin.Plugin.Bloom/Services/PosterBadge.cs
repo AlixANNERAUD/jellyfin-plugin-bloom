@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
 using System.Linq;
@@ -203,6 +204,37 @@ public static class PosterBadge
         return info.LengthInTextElements <= MaxLabelLength
             ? trimmed
             : info.SubstringByTextElements(0, MaxLabelLength - 1).TrimEnd() + "…";
+    }
+
+    /// <summary>
+    /// Names several friends in one badge: "Alice · Carol", or "Alice +2" when they don't all fit.
+    /// </summary>
+    /// <param name="names">Their names, the first one shown first.</param>
+    /// <returns>The label.</returns>
+    public static string GroupLabel(IReadOnlyList<string> names)
+    {
+        var cleaned = names.Select(n => string.Join(' ', (n ?? string.Empty).Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries)))
+            .Where(n => n.Length > 0)
+            .ToList();
+        static int Length(string text) => new StringInfo(text).LengthInTextElements;
+        for (var shown = cleaned.Count; shown >= 1; shown--)
+        {
+            var label = string.Join(" · ", cleaned.Take(shown)) + (shown < cleaned.Count ? " +" + (cleaned.Count - shown).ToString(CultureInfo.InvariantCulture) : string.Empty);
+            if (Length(label) <= MaxLabelLength)
+            {
+                return label;
+            }
+        }
+
+        // Even the first name is too long next to the count: shorten it, keep the count.
+        if (cleaned.Count == 0)
+        {
+            return string.Empty;
+        }
+
+        var count = cleaned.Count > 1 ? " +" + (cleaned.Count - 1).ToString(CultureInfo.InvariantCulture) : string.Empty;
+        var first = new StringInfo(cleaned[0]);
+        return first.SubstringByTextElements(0, Math.Min(first.LengthInTextElements, MaxLabelLength - count.Length - 1)).TrimEnd() + "…" + count;
     }
 
     /// <summary>

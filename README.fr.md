@@ -52,8 +52,9 @@ choisit ce qu'on partage. Ensuite :
   Android). Pas quand on reprend un film en cours.
 - **Pas de doublons.** Si vous avez déjà exactement le même fichier, il n'est pas importé. Si vous avez le film ou
   l'épisode dans une autre qualité, la copie de votre ami devient une **version** dans le sélecteur de version de
-  Jellyfin (« Alice 4K »), et la vôtre reste celle lue par défaut. Dans une série, seuls les épisodes qui vous
-  manquent sont ajoutés.
+  Jellyfin (« Alice 4K »), et la vôtre reste celle lue par défaut. Quand plusieurs amis ont un film ou un épisode
+  que vous n'avez pas, il n'apparaît qu'une fois, avec une version par ami (la meilleure est lue par défaut), et
+  son badge les nomme tous (« Alice · Carol »). Dans une série, seuls les épisodes qui vous manquent sont ajoutés.
 - **Tout reste à jour.** Quand un ami ajoute quelque chose, son serveur prévient le vôtre, qui se met à jour dans
   les minutes qui suivent. Une synchronisation complète passe aussi toutes les 6 heures.
 - **Radarr, Sonarr et Jellyseerr savent ce qu'ont vos amis** (facultatif) : ils ne le téléchargent pas une deuxième

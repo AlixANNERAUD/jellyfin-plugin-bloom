@@ -35,6 +35,7 @@ public sealed class FederatedPosterBadger
     private readonly CatalogService _catalog;
     private readonly FederationStore _store;
     private readonly FederationPaths _paths;
+    private readonly SharedCopies? _shared;
     private readonly ILogger<FederatedPosterBadger> _logger;
     // Within a batch, badged.json is written at most once per this many new stamps, and once when the batch ends.
     private const int FlushEvery = 500;
@@ -52,18 +53,21 @@ public sealed class FederatedPosterBadger
     /// <param name="store">Federation store.</param>
     /// <param name="paths">Federation paths.</param>
     /// <param name="logger">Logger.</param>
+    /// <param name="shared">Friends' copies shown as one item, whose badges name all their friends.</param>
     public FederatedPosterBadger(
         ILibraryManager libraryManager,
         CatalogService catalog,
         FederationStore store,
         FederationPaths paths,
-        ILogger<FederatedPosterBadger> logger)
+        ILogger<FederatedPosterBadger> logger,
+        SharedCopies? shared = null)
     {
         _libraryManager = libraryManager;
         _catalog = catalog;
         _store = store;
         _paths = paths;
         _logger = logger;
+        _shared = shared;
     }
 
     /// <summary>
@@ -296,7 +300,12 @@ public sealed class FederatedPosterBadger
             }
         }
 
-        return new BadgeSpec(peer.ShownName(), PosterBadge.ParseStyle(state.Settings.BadgeStyle), PosterBadge.FriendColor(peer.Id));
+        // A movie or episode several friends have: the placeholder names them all. A poster Jellyfin fetched itself
+        // keeps the name it was first drawn with (its original is gone).
+        var label = item is Movie or Episode
+            ? _shared?.Label(_catalog.FederatedKey(item.Path), id => state.Peers.FirstOrDefault(p => string.Equals(p.Id, id, StringComparison.Ordinal))?.ShownName())
+            : null;
+        return new BadgeSpec(label ?? peer.ShownName(), PosterBadge.ParseStyle(state.Settings.BadgeStyle), PosterBadge.FriendColor(peer.Id));
     }
 
     internal async Task<bool> EnsureBadgedAsync(

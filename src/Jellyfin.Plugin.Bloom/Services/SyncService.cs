@@ -42,6 +42,7 @@ public sealed class SyncService : IDisposable
     private readonly ILibraryManager _libraryManager;
     private readonly ServerIdentity _identity;
     private readonly FederatedPosterBadger? _badger;
+    private readonly SharedCopies? _shared;
     private readonly ILogger<SyncService> _logger;
     private readonly SemaphoreSlim _gate = new(1, 1);
     private readonly ConcurrentDictionary<string, CancellationTokenSource> _running = new(StringComparer.Ordinal);
@@ -68,8 +69,10 @@ public sealed class SyncService : IDisposable
         ILibraryManager libraryManager,
         ServerIdentity identity,
         ILogger<SyncService> logger,
-        FederatedPosterBadger? badger = null)
+        FederatedPosterBadger? badger = null,
+        SharedCopies? shared = null)
     {
+        _shared = shared;
         _store = store;
         _paths = paths;
         _client = client;
@@ -538,6 +541,7 @@ public sealed class SyncService : IDisposable
                 {
                     Badge = settings.BadgePosters ? new BadgeSpec(shown, PosterBadge.ParseStyle(settings.BadgeStyle), PosterBadge.FriendColor(peer.Id)) : null,
                     OfferVersions = settings.GroupVersions,
+                    SharedLabel = _shared is null ? null : video => _shared.Label($"{peer.Id}/{Path.GetFileName(dir)}/{video}", id => id == peer.Id ? shown : _store.FindPeer(id)?.ShownName()),
                     OnBadged = _badger is null ? null : _badger.Record
                 };
                 var result = await writer.WriteAsync(
