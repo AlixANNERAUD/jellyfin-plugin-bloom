@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.4.4
+
+- In a *Mixed Movies and Shows* library, a movie or episode that several friends have, or that you have too, shows
+  once with a version for each copy, as in movie and show libraries. It used to show up once per copy.
+- When several friends have a movie or episode you don't, its badge names them all ("Alice · Carol", or "Alice +2"
+  when they don't fit), the one whose copy plays by default first. It used to name only that friend.
+
 ## 0.4.3
 
 - A friend's movies or shows can go into one of your *Mixed Movies and Shows* libraries: it is offered next to
