@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.4.5
+
+- Choose who sees a friend's movies and shows on your server: everyone (as before), or only the users you tick,
+  under *Seen by* in *My friends*. The others don't see them anywhere, nor the friend's copies in the version
+  picker, and neither do users created later: Bloom blocks the friend's tag in their parental control. (#38)
+- *My friends* is now a list with one row per friend: what you share, what they share and the last sync. Click a
+  row to unfold its settings. You rename a friend with the pencil next to their name, *Save* only appears once
+  something changed, and *Pause* applies at once.
+- The *This server* and *Libraries* tabs use the full width of the page like the others.
+- The friend preview in *Add a friend* says "Alice shares with you:" again.
+
 ## 0.4.4
 
 - In a *Mixed Movies and Shows* library, a movie or episode that several friends have, or that you have too, shows
