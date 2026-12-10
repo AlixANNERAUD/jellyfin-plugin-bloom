@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.4.6
+
+- In French, the *Vu par* menu of a friend is no longer cut ("Tous les utilisateurs de ce s…"), and the *Dernière
+  synchro* heading of the friends list fits on one line.
+
 ## 0.4.5
 
 - Choose who sees a friend's movies and shows on your server: everyone (as before), or only the users you tick,
