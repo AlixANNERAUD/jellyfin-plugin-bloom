@@ -21,8 +21,8 @@
                 /* My friends: one row per friend, its settings unfold under it. */
                 #BloomPage .bloom-friends { padding: .3em 0; overflow: hidden; }
                 #BloomPage .bloom-friends-empty { margin: 0; padding: .8em 1.4em; }
-                #BloomPage .bloom-friends-head, #BloomPage .bloom-peer-row { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1.2fr) minmax(0, 1fr) minmax(6.5em, .6fr) 1.6em; gap: .9em; align-items: center; padding: .75em 1.4em; }
-                #BloomPage .bloom-friends-head { font-size: .86em; opacity: .7; padding-top: .5em; padding-bottom: .45em; }
+                #BloomPage .bloom-friends-head, #BloomPage .bloom-peer-row { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1.2fr) minmax(0, 1fr) minmax(7.5em, .6fr) 1.6em; gap: .9em; align-items: center; padding: .75em 1.4em; }
+                #BloomPage .bloom-friends-head { font-size: .86em; opacity: .7; padding-top: .5em; padding-bottom: .45em; white-space: nowrap; }
                 #BloomPage .bloom-peer { border-top: 1px solid rgba(128,128,128,.2); }
                 #BloomPage .bloom-peer-row { width: 100%; box-sizing: border-box; margin: 0; background: none; border: 0; color: inherit; font: inherit; text-align: left; cursor: pointer; transition: background-color .15s; }
                 #BloomPage .bloom-peer-row:hover { background: rgba(128,128,128,.08); }
@@ -43,6 +43,7 @@
                 #BloomPage .bloom-fields .fieldDescription { max-width: 62ch; }
                 #BloomPage .bloom-import { display: grid; grid-template-columns: minmax(0, 12em) minmax(12em, 17em); gap: .4em 1em; align-items: center; margin: 0 0 .4em; }
                 #BloomPage .bloom-select { margin: 0; max-width: 17em; }
+                #BloomPage .bloom-select-fit { width: max-content; min-width: 12em; max-width: 100%; }
                 #BloomPage .bloom-select .selectLabel:empty, #BloomPage .bloom-name-edit .inputLabel:empty { display: none; }
                 #BloomPage .bloom-select .selectArrowContainer { top: 50%; transform: translateY(-50%); line-height: 0; }
                 #BloomPage .bloom-select .selectArrow { margin-top: 0; font-size: 1.5em; }
@@ -69,6 +70,7 @@
                     #BloomPage .bloom-field-label { padding-top: .8em; }
                     #BloomPage .bloom-import { grid-template-columns: minmax(0, 1fr); }
                     #BloomPage .bloom-select, #BloomPage .bloom-name-edit { max-width: none; }
+                    #BloomPage .bloom-select-fit { width: auto; }
                     #BloomPage .bloom-name-edit .fieldDescription { width: auto; }
                     #BloomPage .bloom-peer-meta { margin-left: 0; width: 100%; }
                     #BloomPage .bloom-fp { white-space: normal; overflow-wrap: anywhere; }
@@ -1139,7 +1141,7 @@
                         '<input type="checkbox" is="emby-checkbox" data-user="' + esc(user.Id) + '"' + (user.IsAdmin ? ' data-admin="1"' : '') + checked + ' />' +
                         '<span>' + esc(user.Name) + (user.IsAdmin ? ' <span class="bloom-muted">(' + esc(t('administrator')) + ')</span>' : '') + '</span></label></div>';
                 }).join('');
-                return '<div class="selectContainer bloom-select"><select is="emby-select" class="emby-select-withcolor" data-role="audience" aria-labelledby="' + id + '-audience">' +
+                return '<div class="selectContainer bloom-select bloom-select-fit"><select is="emby-select" class="emby-select-withcolor" data-role="audience" aria-labelledby="' + id + '-audience">' +
                         '<option value="all"' + (some ? '' : ' selected') + '>' + esc(t('seenByEveryone')) + '</option>' +
                         '<option value="some"' + (some ? ' selected' : '') + '>' + esc(t('seenBySome')) + '</option>' +
                     '</select></div>' +
