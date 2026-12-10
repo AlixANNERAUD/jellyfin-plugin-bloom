@@ -43,6 +43,7 @@ public sealed class SyncService : IDisposable
     private readonly ServerIdentity _identity;
     private readonly FederatedPosterBadger? _badger;
     private readonly SharedCopies? _shared;
+    private readonly FriendAccess? _access;
     private readonly ILogger<SyncService> _logger;
     private readonly SemaphoreSlim _gate = new(1, 1);
     private readonly ConcurrentDictionary<string, CancellationTokenSource> _running = new(StringComparer.Ordinal);
@@ -60,6 +61,8 @@ public sealed class SyncService : IDisposable
     /// <param name="identity">Our identity.</param>
     /// <param name="logger">Logger.</param>
     /// <param name="badger">Optional poster badger.</param>
+    /// <param name="shared">Friends' copies shown as one item, whose badges name all their friends.</param>
+    /// <param name="access">Keeps a friend's items away from the users who should not see them.</param>
     public SyncService(
         FederationStore store,
         FederationPaths paths,
@@ -70,9 +73,11 @@ public sealed class SyncService : IDisposable
         ServerIdentity identity,
         ILogger<SyncService> logger,
         FederatedPosterBadger? badger = null,
-        SharedCopies? shared = null)
+        SharedCopies? shared = null,
+        FriendAccess? access = null)
     {
         _shared = shared;
+        _access = access;
         _store = store;
         _paths = paths;
         _client = client;
@@ -298,11 +303,25 @@ public sealed class SyncService : IDisposable
             }
 
             await RemoveImportedContentAsync(peer).ConfigureAwait(false);
-            _store.Update(s => s.Peers.RemoveAll(p => p.Id == peerId));
+            _store.Update(s =>
+            {
+                foreach (var gone in s.Peers.Where(p => p.Id == peerId))
+                {
+                    FriendAccess.Release(s, gone);
+                }
+
+                s.Peers.RemoveAll(p => p.Id == peerId);
+            });
         }
         finally
         {
             _gate.Release();
+        }
+
+        // Its tag no longer needs blocking: users who didn't see its items get their own blocked tags back.
+        if (_access is not null)
+        {
+            await _access.ApplyAsync().ConfigureAwait(false);
         }
     }
 
@@ -465,6 +484,12 @@ public sealed class SyncService : IDisposable
         // Badge, tags and library names follow the name shown here. File names keep the one they were first written
         // with (see MediaWriter), unless the admin picked another name.
         var shown = peer.ShownName();
+
+        // Users who don't see this friend's items must not see them under a new name either: its tag is blocked first.
+        if (_access is not null)
+        {
+            await _access.ApplyAsync(peer.Id, shown).ConfigureAwait(false);
+        }
 
         // Libraries the friend stopped sharing.
         foreach (var gone in peer.Imports.Where(i => libraries.Libraries.All(l => l.Id != i.RemoteLibraryId)).ToList())

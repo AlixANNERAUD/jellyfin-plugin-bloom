@@ -690,6 +690,82 @@ def main():
     print("     épisodes de la série chez Bob :", names)
     check(names == ["S01E01", "S01E02", "S01E03", "S02E01"], "dans la série, chaque épisode n'apparaît qu'une fois")
 
+    print("== Chez Bob, seuls certains utilisateurs voient les éléments d'Alice")
+    bob = SERVERS["bob"]
+    tags_alice = {"Shared by Alice", "Fédération : Alice"}
+
+    def login(name):
+        # Its own device: logging in from the admin's device would end the admin's session.
+        auth = 'MediaBrowser Client="e2e", Device="%s", DeviceId="e2e-%s", Version="1.0"' % (name, name)
+        _, res = request(bob["host"], "POST", "/Users/AuthenticateByName", {"Username": name, "Pw": name}, headers={"Authorization": auth})
+        auth += ', Token="%s"' % res["AccessToken"]
+        uid = res["User"]["Id"]
+
+        def call(method, path, body=None):
+            return request(bob["host"], method, path, body, headers={"Authorization": auth})
+        return uid, call
+
+    def seen_by(call, uid):
+        q = urllib.parse.urlencode({"Recursive": "true", "IncludeItemTypes": "Movie", "userId": uid})
+        movies = sorted(i["Name"] for i in call("GET", "/Items?" + q)[1]["Items"])
+        q = urllib.parse.urlencode({"Recursive": "true", "IncludeItemTypes": "Episode", "userId": uid})
+        eps = sorted("S%02dE%02d" % (i["ParentIndexNumber"], i["IndexNumber"]) for i in call("GET", "/Items?" + q)[1]["Items"])
+        two = next(i for i in call("GET", "/Items?" + urllib.parse.urlencode({"Recursive": "true", "IncludeItemTypes": "Movie", "searchTerm": "Deux Versions", "userId": uid}))[1]["Items"])
+        _, info = call("POST", f"/Items/{two['Id']}/PlaybackInfo?userId={uid}", {})
+        return movies, eps, [v["Name"] for v in info["MediaSources"]]
+
+    def blocked(uid):
+        _, user = api("bob", "GET", f"/Users/{uid}")
+        return user["Policy"]["BlockedTags"]
+
+    code, teen = api("bob", "POST", "/Users/New", {"Name": "ado", "Password": "ado"})
+    check(code == 200, "Bob crée l'utilisateur « ado »")
+    _, policy = api("bob", "GET", f"/Users/{teen['Id']}")
+    policy = policy["Policy"]
+    policy["BlockedTags"] = ["Horreur"]
+    api("bob", "POST", f"/Users/{teen['Id']}/Policy", policy)
+    teen_id, teen_call = login("ado")
+    grand_id = next(i["Id"] for i in items("bob", "Movie") if i["Name"] == "Le Grand Test")
+    check(seen_by(teen_call, teen_id)[0] == all_movies, "« ado » voit d'abord les films d'Alice, comme tout le monde")
+
+    code, _ = api("bob", "POST", f"/Bloom/Admin/Peers/{alice_id}", {"VisibleToEveryone": False, "VisibleTo": [bob["user"]]})
+    check(code == 204, "Bob réserve les éléments d'Alice à son compte admin")
+    _, st_bob = api("bob", "GET", "/Bloom/Admin/Status")
+    check(st_bob["Peers"][0]["VisibleTo"] == [bob["user"]] and {u["Name"] for u in st_bob["Users"]} == {"admin", "ado"},
+          "la page connaît le choix et la liste des utilisateurs")
+    check(blocked(teen_id) == ["Horreur", "Shared by Alice", "Fédération : Alice"], "le contrôle parental d'« ado » bloque le tag d'Alice, en gardant le sien")
+    check(not tags_alice & set(blocked(bob["user"])), "… pas celui de l'admin")
+    movies, eps, two_versions = seen_by(teen_call, teen_id)
+    print("     « ado » voit :", movies, eps, two_versions)
+    check(movies == ["Deux Versions", "Film en Commun", "Le Film de Bob"], "« ado » ne voit plus les films d'Alice")
+    check(eps == ["S01E01", "S01E03"], "… ni ses épisodes")
+    check(len(two_versions) == 1, "… ni sa copie dans le choix de la version de « Deux Versions »")
+    code, _ = teen_call("GET", f"/Items/{grand_id}?userId={teen_id}")
+    check(code in (403, 404), f"… ni « Le Grand Test » par son identifiant ({code})")
+    q = urllib.parse.urlencode({"parentId": movie_library, "includeItemTypes": "Movie"})
+    _, teen_sources = teen_call("GET", f"/Bloom/Sources?{q}")
+    print("     filtre par serveur d'« ado » :", teen_sources)
+    check(alice_id not in [s["Id"] for s in teen_sources["Sources"]] and not tags_alice & set(teen_sources["HiddenTags"]),
+          "… ni Alice dans le filtre par serveur")
+    movies, _, two_versions = seen_by(lambda m, p, b=None: api("bob", m, p, b), bob["user"])
+    check(movies == all_movies and len(two_versions) == 2, "l'admin voit toujours tout, versions comprises")
+
+    code, kid = api("bob", "POST", "/Users/New", {"Name": "enfant", "Password": "enfant"})
+    check(code == 200 and tags_alice <= set(kid["Policy"]["BlockedTags"]),
+          "un nouvel utilisateur ne voit pas non plus les éléments d'Alice (dès la réponse de création, que l'interface renvoie)")
+    kid_id, kid_call = login("enfant")
+    check(seen_by(kid_call, kid_id)[0] == ["Deux Versions", "Film en Commun", "Le Film de Bob"], "… et ne voit en effet pas ses films")
+
+    code, _ = api("bob", "POST", f"/Bloom/Admin/Peers/{alice_id}", {"VisibleToEveryone": True})
+    check(code == 204 and blocked(teen_id) == ["Horreur"] and not tags_alice & set(blocked(kid_id)),
+          "rendus à tout le monde : les tags d'Alice quittent le contrôle parental, « Horreur » reste")
+    movies, eps, two_versions = seen_by(teen_call, teen_id)
+    check(movies == all_movies and eps == ["S01E01", "S01E02", "S01E03", "S02E01"] and len(two_versions) == 2,
+          "« ado » revoit tout, versions comprises")
+    for user_id in (teen_id, kid_id):
+        api("bob", "DELETE", f"/Users/{user_id}")
+    wait_idle("bob")
+
     print("== Lecture d'un film d'Alice depuis Bob")
     movie = next(i for i in items("bob", "Movie") if i["Name"] == "Le Grand Test")
     check(bool(movie.get("ImageTags", {}).get("Primary")), "l'affiche a été récupérée")

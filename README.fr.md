@@ -59,6 +59,9 @@ choisit ce qu'on partage. Ensuite :
   les minutes qui suivent. Une synchronisation complète passe aussi toutes les 6 heures.
 - **Radarr, Sonarr et Jellyseerr savent ce qu'ont vos amis** (facultatif) : ils ne le téléchargent pas une deuxième
   fois. Voir [Radarr et Sonarr](#radarr-et-sonarr).
+- **Vous choisissez qui les voit.** Les films et séries d'un ami sont pour tous les utilisateurs de votre serveur,
+  ou seulement pour ceux que vous cochez. Les autres ne les voient nulle part, ni ses copies dans le choix de la
+  version, et les utilisateurs que vous créez ensuite non plus.
 - **C'est privé et révocable.** Chaque serveur a sa propre clé, les invitations se vérifient par une empreinte, et
   chaque requête entre serveurs est signée. Vous choisissez ce que voit chaque ami. Retirer un ami supprime ses
   éléments de chez vous et les vôtres de chez lui, et ses liens de lecture ne marchent plus.
@@ -121,7 +124,8 @@ La page de réglages de Bloom (*Tableau de bord → Bloom*) a cinq onglets : **M
 4. **Mes amis.** Pour chaque ami, vous voyez ce que vous partagez avec lui (modifiable à tout moment) et ce qu'il
    partage avec vous. Pour chacune de ses bibliothèques, choisissez où elle va : **Ajouter à « Films »** (par
    défaut : mélangée aux vôtres), **Bibliothèque séparée** (une bibliothèque au nom de la sienne est créée, par
-   exemple « Movies (Alice) ») ou **Ne pas importer**.
+   exemple « Movies (Alice) ») ou **Ne pas importer**. En dessous, **Qui voit ses films et séries ici** : tous les
+   utilisateurs de votre serveur (par défaut), ou seulement ceux que vous cochez.
 
 Vous pouvez mettre un ami en pause (dans les deux sens) ou le retirer. **Bibliothèques** règle comment ses éléments
 arrivent chez vous (ce que vous avez déjà, versions, badges, intros). La synchronisation se règle dans
@@ -226,6 +230,10 @@ c'est **votre** serveur qui transcode.
   Bloom donne à Jellyfin la résolution, le codec et le HDR de leurs copies dès la synchro, sans attendre une
   première lecture. Si un ami arrive dans une bibliothèque séparée, cochez-la dans les réglages Jellyfin de
   Jellyseerr.
+- **Un ami que seuls certains utilisateurs voient.** Bloom ajoute le tag de l'ami (*Fédération : Alice*) aux tags
+  que bloque le contrôle parental des autres utilisateurs (*Tableau de bord → Utilisateurs*), et Jellyfin leur cache
+  ses éléments partout. Changez-le dans Bloom : Bloom remet ses tags à la synchronisation suivante. Jellyseerr,
+  Radarr et Sonarr comptent quand même les éléments de cet ami comme disponibles.
 - Bloom écrit les éléments de vos amis dans `<données Jellyfin>/bloom/media` (modifiable). Ne les éditez pas à la main.
   Changer ce dossier retire les éléments de vos amis puis les importe de nouveau dans le nouveau dossier : leur
   historique de lecture repart de zéro.

@@ -58,6 +58,9 @@ what you share. Then:
   A full sync also runs every 6 hours.
 - **Radarr, Sonarr and Jellyseerr know what your friends have** (optional): they don't download it a second time.
   See [Radarr and Sonarr](#radarr-and-sonarr).
+- **You choose who sees them.** A friend's movies and shows are for everyone on your server, or only for the users
+  you tick. The others don't see them anywhere, nor their copies in the version picker, and neither do the users
+  you create later.
 - **It's private and revocable.** Each server has its own key, invites are checked with a fingerprint, and every
   request between servers is signed. You choose what each friend sees. Removing a friend removes their items
   from your server and yours from theirs, and their playback links stop working.
@@ -120,7 +123,8 @@ Bloom's settings page (*Dashboard → Bloom*) has five tabs: **My friends**, **A
 4. **My friends.** For each friend you see what you share with them (change it at any time) and what they share
    with you. For each of their libraries, choose where it goes: **Add to "Movies"** (the default: mixed with
    yours), **Separate library** (a library named after theirs is created, like "Films (Alice)"), or **Don't
-   import**.
+   import**. Below, **Who sees their movies and shows here**: everyone on your server (the default), or only the
+   users you tick.
 
 You can pause a friend (both ways) or remove them. **Libraries** sets how their items arrive in yours (what you
 already have, versions, badges, intros). Sync settings are under *Dashboard → Scheduled tasks → Bloom*.
@@ -216,6 +220,10 @@ typical 1080p file, 25–80 Mbit/s for 4K. If your device can't play the format,
 - **Jellyseerr** (Seerr) shows your friends' movies and episodes as available, so nobody requests them again.
   Bloom tells Jellyfin the resolution, codec and HDR of their copies at sync, without waiting for a first
   playback. If a friend goes to a separate library, enable it in Jellyseerr's Jellyfin settings.
+- **A friend only some users see.** Bloom adds the friend's tag (*Shared by Alice*) to the tags that the other
+  users' parental control blocks (*Dashboard → Users*), and Jellyfin hides the friend's items from them everywhere.
+  Change it in Bloom: Bloom puts its tags back at the next sync. Jellyseerr, Radarr and Sonarr still count that
+  friend's items as available.
 - Bloom writes friends' items to `<Jellyfin data>/bloom/media` (configurable). Don't edit them by hand. Changing
   that folder removes friends' items and imports them again in the new one: their watch history starts over.
 - Keys and secrets are in `<Jellyfin data>/bloom/`, readable by Jellyfin only. Keep that folder in your

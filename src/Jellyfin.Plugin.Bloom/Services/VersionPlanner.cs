@@ -10,7 +10,8 @@ namespace Jellyfin.Plugin.Bloom.Services;
 /// <param name="Keys">Provider keys ("tmdb:27205"...).</param>
 /// <param name="Width">Video width (0 if unknown).</param>
 /// <param name="PrimaryVersionId">Version it is currently attached to.</param>
-public sealed record VersionCandidate(Guid Id, bool Federated, IReadOnlyList<string> Keys, int Width, Guid? PrimaryVersionId);
+/// <param name="Audience">The users who see it (null: everyone).</param>
+public sealed record VersionCandidate(Guid Id, bool Federated, IReadOnlyList<string> Keys, int Width, Guid? PrimaryVersionId, IReadOnlyCollection<Guid>? Audience = null);
 
 /// <summary>
 /// Decides which copies of a movie are shown as one movie with several versions: ours first (played by
@@ -36,7 +37,10 @@ public static class VersionPlanner
         foreach (var group in Groups(movies).Where(g => g.Count > 1 && g.Any(m => m.Federated)))
         {
             var primary = PickPrimary(group);
-            foreach (var copy in group.Where(m => m.Federated && m.Id != primary.Id))
+
+            // Jellyfin hides a version behind its movie even from a user who can't see that movie: a copy is only
+            // attached to a movie seen by everyone who sees the copy.
+            foreach (var copy in group.Where(m => m.Federated && m.Id != primary.Id && Covers(primary.Audience, m.Audience)))
             {
                 plan[copy.Id] = primary.Id;
             }
@@ -87,10 +91,26 @@ public static class VersionPlanner
                 .First();
         }
 
-        // Only friends have it: keep the current choice when there is one, so nothing moves around.
-        var current = group.FirstOrDefault(m => m.PrimaryVersionId is null && group.Any(o => o.PrimaryVersionId == m.Id));
-        return current ?? group.OrderByDescending(m => m.Width).ThenBy(m => m.Id).First();
+        // Only friends have it. The copy shown must be seen by everyone who sees one of the copies (a friend everyone
+        // sees before one only some users see); failing that, by as many users as possible.
+        var seenByAll = group.Where(m => group.All(o => Covers(m.Audience, o.Audience))).ToList();
+        var eligible = seenByAll.Count > 0
+            ? seenByAll
+            : group.GroupBy(m => m.Audience?.Count ?? int.MaxValue).OrderByDescending(g => g.Key).First().ToList();
+
+        // Keep the current choice when there is one, so nothing moves around.
+        var current = eligible.FirstOrDefault(m => m.PrimaryVersionId is null && group.Any(o => o.PrimaryVersionId == m.Id));
+        return current ?? eligible.OrderByDescending(m => m.Width).ThenBy(m => m.Id).First();
     }
+
+    /// <summary>
+    /// Whether everyone who sees a copy seen by <paramref name="inner"/> also sees one seen by <paramref name="outer"/>.
+    /// </summary>
+    /// <param name="outer">Users who see the first copy (null: everyone).</param>
+    /// <param name="inner">Users who see the second copy (null: everyone).</param>
+    /// <returns>Whether the first is seen by all who see the second.</returns>
+    public static bool Covers(IReadOnlyCollection<Guid>? outer, IReadOnlyCollection<Guid>? inner)
+        => outer is null || (inner is not null && inner.All(outer.Contains));
 
     /// <summary>
     /// Groups movies sharing a provider id (directly or through another copy).

@@ -17,17 +17,65 @@
                 #BloomPage .bloom-libs { display: flex; flex-wrap: wrap; gap: .2em 1.4em; margin: .4em 0 .8em; }
                 #BloomPage .bloom-libs .checkboxContainer { margin: 0; }
                 #BloomPage textarea.bloom-code { width: 100%; box-sizing: border-box; min-height: 5.5em; font-family: ui-monospace, Menlo, Consolas, monospace; font-size: .85em; background: rgba(0,0,0,.25); color: inherit; border: 1px solid rgba(128,128,128,.35); border-radius: 6px; padding: .6em; word-break: break-all; resize: vertical; }
-                #BloomPage .bloom-pill { display: inline-block; font-size: .78em; padding: .15em .65em; border-radius: 999px; font-weight: 600; vertical-align: middle; }
-                #BloomPage .bloom-ok { background: rgba(34,197,94,.2); color: #4ade80; }
-                #BloomPage .bloom-warn { background: rgba(234,179,8,.2); color: #facc15; }
-                #BloomPage .bloom-err { background: rgba(239,68,68,.2); color: #f87171; }
-                #BloomPage .bloom-off { background: rgba(148,163,184,.2); color: #cbd5e1; }
-                #BloomPage .bloom-peer { border-top: 1px solid rgba(128,128,128,.2); padding: 1.1em 0 .4em; }
-                #BloomPage .bloom-peer:first-child { border-top: 0; padding-top: .2em; }
-                #BloomPage .bloom-peer h4 { margin: 0; font-size: 1.15em; }
                 #BloomPage .bloom-cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 1em 2em; margin-top: .8em; }
-                #BloomPage .bloom-import { display: grid; grid-template-columns: 1fr minmax(180px, 1.2fr); gap: .5em; align-items: center; margin: .35em 0; }
-                #BloomPage .bloom-import select { width: 100%; }
+                /* My friends: one row per friend, its settings unfold under it. */
+                #BloomPage .bloom-friends { padding: .3em 0; overflow: hidden; }
+                #BloomPage .bloom-friends-empty { margin: 0; padding: .8em 1.4em; }
+                #BloomPage .bloom-friends-head, #BloomPage .bloom-peer-row { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1.2fr) minmax(0, 1fr) minmax(6.5em, .6fr) 1.6em; gap: .9em; align-items: center; padding: .75em 1.4em; }
+                #BloomPage .bloom-friends-head { font-size: .86em; opacity: .7; padding-top: .5em; padding-bottom: .45em; }
+                #BloomPage .bloom-peer { border-top: 1px solid rgba(128,128,128,.2); }
+                #BloomPage .bloom-peer-row { width: 100%; box-sizing: border-box; margin: 0; background: none; border: 0; color: inherit; font: inherit; text-align: left; cursor: pointer; transition: background-color .15s; }
+                #BloomPage .bloom-peer-row:hover { background: rgba(128,128,128,.08); }
+                #BloomPage .bloom-peer-row:focus-visible { outline: 2px solid #00a4dc; outline-offset: -2px; }
+                #BloomPage .bloom-peer-open .bloom-peer-row, #BloomPage .bloom-peer-panel { background: rgba(128,128,128,.06); }
+                #BloomPage .bloom-peer-name { display: block; font-weight: 600; font-size: 1.08em; }
+                #BloomPage .bloom-peer-host, #BloomPage .bloom-peer-sub { display: block; font-size: .86em; opacity: .7; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+                #BloomPage .bloom-peer-when { opacity: .7; font-variant-numeric: tabular-nums; }
+                #BloomPage .bloom-peer-warn { color: #facc15; opacity: 1; }
+                #BloomPage .bloom-peer-err { color: #f87171; opacity: 1; }
+                #BloomPage .bloom-peer-alert { display: none; font-size: .86em; }
+                #BloomPage .bloom-chev { justify-self: end; font-size: 1.4em; opacity: .6; margin: 0; transition: transform .2s cubic-bezier(.22, 1, .36, 1); }
+                #BloomPage .bloom-peer-open .bloom-chev { transform: rotate(90deg); }
+                #BloomPage .bloom-peer-panel { padding: .3em 1.4em 1.1em; }
+                #BloomPage .bloom-fields { display: grid; grid-template-columns: 9em minmax(0, 1fr); gap: .8em 1.2em; align-items: start; }
+                #BloomPage .bloom-field-label { opacity: .7; padding-top: .4em; }
+                #BloomPage .bloom-fields .bloom-libs { margin: .15em 0 0; }
+                #BloomPage .bloom-fields .fieldDescription { max-width: 62ch; }
+                #BloomPage .bloom-import { display: grid; grid-template-columns: minmax(0, 12em) minmax(12em, 17em); gap: .4em 1em; align-items: center; margin: 0 0 .4em; }
+                #BloomPage .bloom-select { margin: 0; max-width: 17em; }
+                #BloomPage .bloom-select .selectLabel:empty, #BloomPage .bloom-name-edit .inputLabel:empty { display: none; }
+                #BloomPage .bloom-select .selectArrowContainer { top: 50%; transform: translateY(-50%); line-height: 0; }
+                #BloomPage .bloom-select .selectArrow { margin-top: 0; font-size: 1.5em; }
+                #BloomPage .bloom-name { display: flex; align-items: center; min-height: 2.2em; }
+                #BloomPage .bloom-name .paper-icon-button-light { padding: .35em; }
+                #BloomPage .bloom-name .paper-icon-button-light:focus-visible { box-shadow: 0 0 0 2px #00a4dc; }
+                #BloomPage .bloom-name .material-icons { font-size: 1.15em; opacity: .7; }
+                #BloomPage .bloom-name-edit { margin: 0; max-width: 17em; }
+                #BloomPage .bloom-name-edit .fieldDescription { max-width: 62ch; width: max-content; }
+                #BloomPage .bloom-peer-note { margin: .9em 0 0; }
+                #BloomPage .bloom-peer-foot { display: flex; flex-wrap: wrap; align-items: center; gap: .6em; margin-top: 1.1em; padding-top: .9em; border-top: 1px solid rgba(128,128,128,.2); }
+                #BloomPage .bloom-peer-meta { margin-left: auto; display: flex; flex-wrap: wrap; gap: .2em 1.4em; font-size: .86em; opacity: .75; }
+                #BloomPage .emby-button.bloom-small:not(.raised) { background: none; color: inherit; box-shadow: inset 0 0 0 1px rgba(128,128,128,.45); }
+                #BloomPage .emby-button.bloom-small.bloom-danger { background: none; color: #f87171; box-shadow: none; }
+                #BloomPage .bloom-savebar { display: flex; flex-wrap: wrap; align-items: center; gap: .6em; margin-top: .9em; padding: .5em .8em; border-radius: 6px; background: rgba(0,164,220,.12); }
+                #BloomPage .bloom-savebar > span { margin-right: auto; opacity: .85; }
+                #BloomPage .bloom-peer:not([data-editing]) .bloom-savebar { display: none; }
+                @media (max-width: 40em) {
+                    #BloomPage .bloom-friends-head, #BloomPage .bloom-peer-row { grid-template-columns: minmax(0, 1fr) auto 1.6em; padding-left: 1em; padding-right: 1em; }
+                    #BloomPage .bloom-col-share, #BloomPage .bloom-col-when { display: none; }
+                    #BloomPage .bloom-peer-alert { display: block; }
+                    #BloomPage .bloom-peer-panel { padding-left: 1em; padding-right: 1em; }
+                    #BloomPage .bloom-fields { grid-template-columns: minmax(0, 1fr); gap: .3em; }
+                    #BloomPage .bloom-field-label { padding-top: .8em; }
+                    #BloomPage .bloom-import { grid-template-columns: minmax(0, 1fr); }
+                    #BloomPage .bloom-select, #BloomPage .bloom-name-edit { max-width: none; }
+                    #BloomPage .bloom-name-edit .fieldDescription { width: auto; }
+                    #BloomPage .bloom-peer-meta { margin-left: 0; width: 100%; }
+                    #BloomPage .bloom-fp { white-space: normal; overflow-wrap: anywhere; }
+                }
+                @media (prefers-reduced-motion: reduce) {
+                    #BloomPage .bloom-chev, #BloomPage .bloom-peer-row { transition: none; }
+                }
                 #BloomPage .bloom-msg { margin-top: .6em; }
                 #BloomPage .bloom-msg.error { color: #f87171; }
                 #BloomPage .bloom-msg.success { color: #4ade80; }
@@ -85,8 +133,8 @@
                     <div class="bloom-stats" id="bloomStats"></div>
                     <p class="bloom-muted" data-i18n="summaryHelp"></p>
                 </div>
-                <div class="bloom-card">
-                    <div id="bloomPeers"><p class="bloom-muted" data-i18n="loading"></p></div>
+                <div class="bloom-card bloom-friends">
+                    <div id="bloomPeers"><p class="bloom-muted bloom-friends-empty" data-i18n="loading"></p></div>
                 </div>
             </div>
 
@@ -421,27 +469,41 @@
                     statusPaused: 'Paused',
                     statusSyncing: 'Syncing…',
                     statusError: 'Error',
-                    statusConnected: 'Connected',
                     statusWaiting: 'Waiting',
                     addTo: 'Add to "{0}"',
                     separateLibrary: 'Separate library "{0}"',
                     dontImport: 'Don\'t import',
                     titles_one: '{0} title',
                     titles_other: '{0} titles',
-                    otherVersions_one: 'including {0} other version of what you have',
-                    otherVersions_other: 'including {0} other versions of what you have',
-                    alreadyOwned: '{0} already on your server',
                     sharesNothing: 'Doesn\'t share anything with you yet.',
                     notSynced: 'Not synced yet.',
-                    fingerprint: 'fingerprint',
-                    friendsSince: 'Friends since {0} · last sync: {1}',
-                    iShare: 'What I share with {0}',
-                    theyShare: 'What {0} shares with me',
-                    active: 'Active (untick to pause, both ways)',
-                    friendName: 'Name shown here',
-                    friendNameHelp: 'Their server calls itself “{0}”. Leave empty to keep that name. Changing it renames their files on your server, so Jellyfin adds their items again.',
+                    colFriend: 'Friend',
+                    colYouShare: 'You share',
+                    colTheyShare: 'They share',
+                    colLastSync: 'Last sync',
+                    shareNone: 'Nothing',
+                    seenByNames: 'seen by {0}',
+                    seenByCount_one: 'seen by {0} user',
+                    seenByCount_other: 'seen by {0} users',
+                    seenByNobody: 'seen by nobody',
+                    fingerprint: 'Fingerprint',
+                    friendsSince: 'Friends since {0}',
+                    iShare: 'I share',
+                    theyShareLabel: '{0} shares',
+                    friendName: 'Name',
+                    rename: 'Rename',
+                    friendNameHelp: 'Their server calls itself “{0}”. Leave empty to keep that name. Renaming makes Jellyfin add their items again.',
+                    whoSees: 'Seen by',
+                    seenByEveryone: 'Everyone on this server',
+                    seenBySome: 'Only these users',
+                    administrator: 'administrator',
+                    whoSeesHelp: 'The others don\'t see their movies and shows, not even as another version. Bloom adds “{0}” to the tags their parental control blocks, new users included.',
                     syncNow: 'Sync now',
-                    removeFriend: 'Remove this friend',
+                    pause: 'Pause',
+                    resume: 'Resume',
+                    removeFriend: 'Remove',
+                    unsaved: 'Unsaved changes',
+                    cancel: 'Cancel',
                     savedUpdating: 'Saved. Updating your libraries…',
                     confirmRemove: 'Remove {0}? Their movies will disappear from your libraries, and yours from theirs.',
                     never: 'never',
@@ -484,8 +546,7 @@
                     summaryFriends: '{0} from your friends',
                     summaryNew_one: '(including {0} you don\'t have)',
                     summaryNew_other: '(including {0} you don\'t have)',
-                    summaryHelp: 'Jellyfin\'s dashboard adds it all up: yours and every copy from your friends, even another version of something you have. A show you both have counts twice.',
-                    tagHint: 'Their movies and shows appear under Filter → Server in the web library (or Filter → Tags with “{0}”).'
+                    summaryHelp: 'Jellyfin\'s dashboard adds it all up: yours and every copy from your friends, even another version of something you have. A show you both have counts twice.'
                 },
                 fr: {
                     title: 'Bloom · fédération entre amis',
@@ -593,27 +654,41 @@
                     statusPaused: 'En pause',
                     statusSyncing: 'Synchronisation…',
                     statusError: 'Erreur',
-                    statusConnected: 'Connecté',
                     statusWaiting: 'En attente',
                     addTo: 'Ajouter à « {0} »',
                     separateLibrary: 'Bibliothèque séparée « {0} »',
                     dontImport: 'Ne pas importer',
                     titles_one: '{0} titre',
                     titles_other: '{0} titres',
-                    otherVersions_one: 'dont {0} autre version de ce que vous avez',
-                    otherVersions_other: 'dont {0} autres versions de ce que vous avez',
-                    alreadyOwned: '{0} déjà chez vous',
                     sharesNothing: 'Ne partage rien avec vous pour l\'instant.',
                     notSynced: 'Pas encore synchronisé.',
-                    fingerprint: 'empreinte',
-                    friendsSince: 'Ami depuis le {0} · dernière synchro : {1}',
-                    iShare: 'Ce que je partage avec {0}',
-                    theyShare: 'Ce que {0} partage avec moi',
-                    active: 'Fédération active (décocher pour mettre en pause dans les deux sens)',
-                    friendName: 'Nom affiché chez vous',
-                    friendNameHelp: 'Son serveur s\'appelle « {0} ». Laissez vide pour garder ce nom. Le changer renomme ses fichiers sur votre serveur : Jellyfin réimporte ses éléments.',
-                    syncNow: 'Synchroniser maintenant',
-                    removeFriend: 'Retirer cet ami',
+                    colFriend: 'Ami',
+                    colYouShare: 'Vous partagez',
+                    colTheyShare: 'Vous recevez',
+                    colLastSync: 'Dernière synchro',
+                    shareNone: 'Rien',
+                    seenByNames: 'vu par {0}',
+                    seenByCount_one: 'vu par {0} utilisateur',
+                    seenByCount_other: 'vu par {0} utilisateurs',
+                    seenByNobody: 'vu par personne',
+                    fingerprint: 'Empreinte',
+                    friendsSince: 'Amis depuis le {0}',
+                    iShare: 'Je partage',
+                    theyShareLabel: '{0} partage',
+                    friendName: 'Nom',
+                    rename: 'Renommer',
+                    friendNameHelp: 'Son serveur s\'appelle « {0} ». Laissez vide pour garder ce nom. Le renommer fait réimporter ses éléments par Jellyfin.',
+                    whoSees: 'Vu par',
+                    seenByEveryone: 'Tous les utilisateurs de ce serveur',
+                    seenBySome: 'Seulement ces utilisateurs',
+                    administrator: 'administrateur',
+                    whoSeesHelp: 'Les autres ne voient pas ses films et séries, même comme autre version. Bloom ajoute « {0} » aux tags que bloque leur contrôle parental, y compris pour les nouveaux utilisateurs.',
+                    syncNow: 'Synchroniser',
+                    pause: 'Mettre en pause',
+                    resume: 'Reprendre',
+                    removeFriend: 'Retirer',
+                    unsaved: 'Modifications non enregistrées',
+                    cancel: 'Annuler',
                     savedUpdating: 'Enregistré. Mise à jour des bibliothèques en cours…',
                     confirmRemove: 'Retirer {0} ? Ses films disparaîtront de vos bibliothèques, et les vôtres des siennes.',
                     never: 'jamais',
@@ -656,8 +731,7 @@
                     summaryFriends: '{0} de vos amis',
                     summaryNew_one: '(dont {0} que vous n\'avez pas)',
                     summaryNew_other: '(dont {0} que vous n\'avez pas)',
-                    summaryHelp: 'Le tableau de bord de Jellyfin additionne tout : vos éléments et chaque copie de vos amis, même une autre version de ce que vous avez. Une série que vous avez tous les deux compte deux fois.',
-                    tagHint: 'Ses films et séries apparaissent dans Filtres → Serveur dans la bibliothèque web (ou Filtres → Tags avec « {0} »).'
+                    summaryHelp: 'Le tableau de bord de Jellyfin additionne tout : vos éléments et chaque copie de vos amis, même une autre version de ce que vous avez. Une série que vous avez tous les deux compte deux fois.'
                 }
             };
             var lang = 'en';
@@ -1001,14 +1075,42 @@
                 renderArrState();
             }
 
-            function peerStatus(peer) {
-                function pill(kind, key) { return '<span class="bloom-pill ' + kind + '">' + esc(t(key)) + '</span>'; }
-                if (peer.RevokedByPeer) return pill('bloom-err', 'statusRevoked');
-                if (!peer.Enabled) return pill('bloom-off', 'statusPaused');
-                if (peer.Busy) return pill('bloom-warn', 'statusSyncing');
-                if (peer.LastError) return pill('bloom-err', 'statusError');
-                if (peer.LastSync) return pill('bloom-ok', 'statusConnected');
-                return pill('bloom-warn', 'statusWaiting');
+            // What a friend's row says last: when it synced, or what's wrong.
+            function peerState(peer) {
+                if (peer.RevokedByPeer) return { text: t('statusRevoked'), kind: 'err' };
+                if (!peer.Enabled) return { text: t('statusPaused'), kind: 'warn' };
+                if (peer.Busy) return { text: t('statusSyncing'), kind: '' };
+                if (peer.LastError) return { text: t('statusError'), kind: 'err' };
+                if (peer.LastSync) return { text: fmtWhen(peer.LastSync), kind: '' };
+                return { text: t('statusWaiting'), kind: '' };
+            }
+
+            // The time for today, the day before that.
+            function fmtWhen(value) {
+                var d = new Date(value);
+                if (isNaN(d)) return '—';
+                var locale = document.documentElement.getAttribute('lang') || undefined;
+                return d.toDateString() === new Date().toDateString()
+                    ? d.toLocaleTimeString(locale, { hour: 'numeric', minute: '2-digit' })
+                    : d.toLocaleDateString(locale, { day: 'numeric', month: 'short' });
+            }
+
+            function fmtDay(value) {
+                var d = new Date(value);
+                return isNaN(d) ? '—' : d.toLocaleDateString(document.documentElement.getAttribute('lang') || undefined, { day: 'numeric', month: 'long', year: 'numeric' });
+            }
+
+            function hostOf(url) {
+                try { return new URL(url).host; } catch (e) { return url || ''; }
+            }
+
+            // Only said when not everyone sees the friend's items.
+            function seenBy(peer) {
+                if (!peer.VisibleTo) return '';
+                var ids = peer.VisibleTo.map(normId);
+                var names = (state.Users || []).filter(function (user) { return ids.indexOf(normId(user.Id)) >= 0; }).map(function (user) { return user.Name; });
+                if (!names.length) return t('seenByNobody');
+                return names.length <= 3 ? t('seenByNames', names.join(', ')) : tnf('seenByCount', names.length);
             }
 
             function importSelect(peer, imp) {
@@ -1022,8 +1124,103 @@
                 });
                 options.push('<option value="separate"' + (current === 'separate' ? ' selected' : '') + '>' + esc(t('separateLibrary', imp.RemoteLibraryName + ' (' + peer.ShownName + ')')) + '</option>');
                 options.push('<option value="ignore"' + (current === 'ignore' ? ' selected' : '') + '>' + esc(t('dontImport')) + '</option>');
-                return '<select is="emby-select" class="emby-select-withcolor emby-select" data-import="' + esc(imp.RemoteLibraryId) + '">' + options.join('') + '</select>';
+                // Jellyfin adds a label and an arrow next to each select (unless it already has the emby-select class):
+                // each one gets its own container.
+                return '<div class="selectContainer bloom-select"><select is="emby-select" class="emby-select-withcolor" data-import="' + esc(imp.RemoteLibraryId) + '" aria-label="' + esc(imp.RemoteLibraryName) + '">' + options.join('') + '</select></div>';
             }
+
+            // Who sees a friend's items: everyone, or only the ticked users.
+            function audienceField(peer, id) {
+                var some = !!peer.VisibleTo;
+                var allowed = (peer.VisibleTo || []).map(normId);
+                var users = (state.Users || []).map(function (user) {
+                    var checked = allowed.indexOf(normId(user.Id)) >= 0 ? ' checked' : '';
+                    return '<div class="checkboxContainer"><label class="emby-checkbox-label">' +
+                        '<input type="checkbox" is="emby-checkbox" data-user="' + esc(user.Id) + '"' + (user.IsAdmin ? ' data-admin="1"' : '') + checked + ' />' +
+                        '<span>' + esc(user.Name) + (user.IsAdmin ? ' <span class="bloom-muted">(' + esc(t('administrator')) + ')</span>' : '') + '</span></label></div>';
+                }).join('');
+                return '<div class="selectContainer bloom-select"><select is="emby-select" class="emby-select-withcolor" data-role="audience" aria-labelledby="' + id + '-audience">' +
+                        '<option value="all"' + (some ? '' : ' selected') + '>' + esc(t('seenByEveryone')) + '</option>' +
+                        '<option value="some"' + (some ? ' selected' : '') + '>' + esc(t('seenBySome')) + '</option>' +
+                    '</select></div>' +
+                    '<div data-role="audience-users"' + (some ? '' : ' class="bloom-hidden"') + '>' +
+                        '<div class="bloom-libs" role="group" aria-labelledby="' + id + '-audience">' + users + '</div>' +
+                        '<div class="fieldDescription">' + esc(t('whoSeesHelp', peer.Tag)) + '</div>' +
+                    '</div>';
+            }
+
+            function peerButton(action, label, cls, disabled) {
+                return '<button is="emby-button" type="button" class="emby-button bloom-small ' + cls + '" data-action="' + action + '"' + (disabled ? ' disabled' : '') + '><span>' + esc(label) + '</span></button>';
+            }
+
+            // The row: who, what goes each way, and how it's going.
+            function peerRow(peer) {
+                var status = peerState(peer);
+                var kind = status.kind ? ' bloom-peer-' + status.kind : '';
+                var shared = (peer.SharedLibraryIds || []).map(normId);
+                var sharedNames = state.ShareableLibraries.filter(function (lib) { return shared.indexOf(normId(lib.Id)) >= 0; }).map(function (lib) { return lib.Name; });
+                var titles = (peer.Imports || []).reduce(function (sum, imp) { return sum + (imp.Mode === 'Ignore' ? 0 : (imp.ImportedCount || 0)); }, 0);
+                var received = !peer.LastSync ? '<span class="bloom-muted">—</span>'
+                    : (titles ? esc(tnf('titles', titles)) : '<span class="bloom-muted">' + esc(t('shareNone')) + '</span>');
+                var audience = seenBy(peer);
+                return '<span><span class="bloom-peer-name">' + esc(peer.ShownName) + '</span>' +
+                        '<span class="bloom-peer-host">' + esc(hostOf(peer.Url)) + '</span>' +
+                        (status.kind ? '<span class="bloom-peer-alert' + kind + '">' + esc(status.text) + '</span>' : '') + '</span>' +
+                    '<span class="bloom-col-share">' + (sharedNames.length ? esc(sharedNames.join(', ')) : '<span class="bloom-muted">' + esc(t('shareNone')) + '</span>') + '</span>' +
+                    '<span>' + received + (audience ? '<span class="bloom-peer-sub">' + esc(audience) + '</span>' : '') + '</span>' +
+                    '<span class="bloom-col-when bloom-peer-when' + kind + '">' + esc(status.text) + '</span>' +
+                    '<span class="material-icons chevron_right bloom-chev" aria-hidden="true"></span>';
+            }
+
+            // The settings under the row. Save only shows once something changed.
+            function peerPanel(peer, id) {
+                var shared = (peer.SharedLibraryIds || []).map(normId);
+                var shareBoxes = state.ShareableLibraries.map(function (lib) {
+                    var checked = shared.indexOf(normId(lib.Id)) >= 0 ? ' checked' : '';
+                    return '<div class="checkboxContainer"><label class="emby-checkbox-label">' +
+                        '<input type="checkbox" is="emby-checkbox" data-lib="' + esc(lib.Id) + '"' + checked + ' />' +
+                        '<span>' + esc(lib.Name) + '</span></label></div>';
+                }).join('') || '<span class="bloom-muted">' + esc(t('noLibraries')) + '</span>';
+
+                var imports = (peer.Imports || []).map(function (imp) {
+                    var count = imp.Mode === 'Ignore' ? '' : ' <span class="bloom-muted">' + esc(tnf('titles', imp.ImportedCount || 0)) + '</span>';
+                    return '<div class="bloom-import"><div>' + esc(imp.RemoteLibraryName) + count + '</div>' + importSelect(peer, imp) + '</div>';
+                }).join('') || '<div class="bloom-muted bloom-field-label">' + esc(t(peer.LastSync ? 'sharesNothing' : 'notSynced')) + '</div>';
+
+                return (peer.LastError ? '<p class="bloom-msg error" style="margin:.2em 0 1em">' + esc(peer.LastError) + '</p>' : '') +
+                    '<div class="bloom-fields">' +
+                        '<div class="bloom-field-label" id="' + id + '-name">' + esc(t('friendName')) + '</div>' +
+                        '<div>' +
+                            '<div class="bloom-name" data-role="name-view"><span>' + esc(peer.ShownName) + '</span>' +
+                                '<button type="button" class="paper-icon-button-light" data-action="rename" title="' + esc(t('rename')) + '" aria-label="' + esc(t('rename')) + '"><span class="material-icons edit" aria-hidden="true"></span></button>' +
+                            '</div>' +
+                            '<div class="inputContainer bloom-name-edit bloom-hidden" data-role="name-edit">' +
+                                '<input is="emby-input" type="text" data-role="alias" maxlength="40" aria-labelledby="' + id + '-name" value="' + esc(peer.Alias || '') + '" placeholder="' + esc(peer.Name) + '" />' +
+                                '<div class="fieldDescription">' + esc(t('friendNameHelp', peer.Name)) + '</div>' +
+                            '</div>' +
+                        '</div>' +
+                        '<div class="bloom-field-label" id="' + id + '-shares">' + esc(t('iShare')) + '</div>' +
+                        '<div class="bloom-libs" role="group" aria-labelledby="' + id + '-shares" data-role="shares">' + shareBoxes + '</div>' +
+                        '<div class="bloom-field-label">' + esc(t('theyShareLabel', peer.ShownName)) + '</div>' +
+                        '<div data-role="imports">' + imports + '</div>' +
+                        '<div class="bloom-field-label" id="' + id + '-audience">' + esc(t('whoSees')) + '</div>' +
+                        '<div>' + audienceField(peer, id) + '</div>' +
+                    '</div>' +
+                    (peer.Sleeps ? '<p class="bloom-muted bloom-peer-note">' + esc(t('peerSleeps')) + '</p>' : '') +
+                    (peer.HasIntro ? '<p class="bloom-muted bloom-peer-note">' + esc(t('peerHasIntro')) + '</p>' : '') +
+                    '<div class="bloom-peer-foot">' +
+                        peerButton('sync', t('syncNow'), 'raised', peer.Busy) +
+                        peerButton('pause', t(peer.Enabled ? 'pause' : 'resume'), 'raised') +
+                        peerButton('remove', t('removeFriend'), 'bloom-danger') +
+                        '<div class="bloom-peer-meta"><span>' + esc(t('friendsSince', fmtDay(peer.DateAdded))) + '</span>' +
+                            '<span>' + esc(t('fingerprint')) + ' <span class="bloom-fp">' + esc(peer.Fingerprint) + '</span></span></div>' +
+                    '</div>' +
+                    '<div class="bloom-savebar"><span>' + esc(t('unsaved')) + '</span>' +
+                        peerButton('cancel', t('cancel'), '') + peerButton('save', t('save'), 'raised button-submit') + '</div>' +
+                    '<div class="bloom-msg" data-role="msg"></div>';
+            }
+
+            var openPeers = {};
 
             function renderPeers() {
                 var container = $('#bloomPeers');
@@ -1031,65 +1228,38 @@
                 var count = $('#bloomFriendsCount');
                 count.textContent = peers.length ? String(peers.length) : '';
                 count.classList.toggle('bloom-tab-alert', peers.some(function (p) { return p.LastError || p.RevokedByPeer; }));
-                var editing = {};
-                Array.prototype.forEach.call(container.querySelectorAll('[data-peer][data-editing]'), function (card) {
-                    editing[card.getAttribute('data-peer')] = card;
+                var kept = {};
+                Array.prototype.forEach.call(container.querySelectorAll('[data-peer][data-editing], [data-peer][data-renaming]'), function (item) {
+                    kept[item.getAttribute('data-peer')] = item;
                 });
                 if (!peers.length) {
-                    container.innerHTML = '<p class="bloom-muted">' + esc(t('noFriends')) + '</p>';
+                    container.innerHTML = '<p class="bloom-muted bloom-friends-empty">' + esc(t('noFriends')) + '</p>';
                     return;
                 }
 
-                container.innerHTML = peers.map(function (peer) {
-                    var shared = (peer.SharedLibraryIds || []).map(normId);
-                    var shareBoxes = state.ShareableLibraries.map(function (lib) {
-                        var checked = shared.indexOf(normId(lib.Id)) >= 0 ? ' checked' : '';
-                        return '<div class="checkboxContainer"><label class="emby-checkbox-label">' +
-                            '<input type="checkbox" is="emby-checkbox" data-lib="' + esc(lib.Id) + '"' + checked + ' />' +
-                            '<span>' + esc(lib.Name) + '</span></label></div>';
-                    }).join('') || '<span class="bloom-muted">' + esc(t('noLibraries')) + '</span>';
+                container.innerHTML = '<div class="bloom-friends-head" aria-hidden="true">' +
+                        '<span>' + esc(t('colFriend')) + '</span><span class="bloom-col-share">' + esc(t('colYouShare')) + '</span>' +
+                        '<span>' + esc(t('colTheyShare')) + '</span><span class="bloom-col-when">' + esc(t('colLastSync')) + '</span><span></span>' +
+                    '</div>' +
+                    peers.map(function (peer) {
+                        var id = 'bloomPeer-' + normId(peer.Id);
+                        var open = !!openPeers[peer.Id];
+                        return '<div class="bloom-peer' + (open ? ' bloom-peer-open' : '') + '" data-peer="' + esc(peer.Id) + '">' +
+                            '<button type="button" class="bloom-peer-row" data-action="toggle" aria-expanded="' + open + '" aria-controls="' + id + '">' + peerRow(peer) + '</button>' +
+                            '<div class="bloom-peer-panel' + (open ? '' : ' bloom-hidden') + '" id="' + id + '" role="region" aria-label="' + esc(peer.ShownName) + '">' + peerPanel(peer, id) + '</div>' +
+                        '</div>';
+                    }).join('');
 
-                    var imports = (peer.Imports || []).map(function (imp) {
-                        var counts = imp.Mode === 'Ignore' ? '' : ' · ' + tn('titles', imp.ImportedCount)
-                            + (imp.VersionCount ? ' ' + tn('otherVersions', imp.VersionCount) : '')
-                            + (imp.SkippedCount ? ', ' + t('alreadyOwned', imp.SkippedCount) : '');
-                        return '<div class="bloom-import"><div><strong>' + esc(imp.RemoteLibraryName) + '</strong> <span class="bloom-muted">' + esc(typeLabel(imp.CollectionType)) + esc(counts) + '</span></div>' + importSelect(peer, imp) + '</div>';
-                    }).join('') || '<span class="bloom-muted">' + esc(t(peer.LastSync ? 'sharesNothing' : 'notSynced')) + '</span>';
-
-                    return '<div class="bloom-peer" data-peer="' + esc(peer.Id) + '">' +
-                        '<div class="bloom-row"><h4>' + esc(peer.ShownName) + '</h4>' + peerStatus(peer) + '</div>' +
-                        '<div class="bloom-muted">' + esc(peer.Url) + ' · ' + esc(t('fingerprint')) + ' <span class="bloom-fp">' + esc(peer.Fingerprint) + '</span></div>' +
-                        '<div class="bloom-muted">' + esc(t('friendsSince', fmtDate(peer.DateAdded), fmtDate(peer.LastSync))) + '</div>' +
-                        (peer.Tag ? '<div class="bloom-muted">' + esc(t('tagHint', peer.Tag)) + '</div>' : '') +
-                        (peer.Sleeps ? '<div class="bloom-muted">' + esc(t('peerSleeps')) + '</div>' : '') +
-                        (peer.HasIntro ? '<div class="bloom-muted">' + esc(t('peerHasIntro')) + '</div>' : '') +
-                        (peer.LastError ? '<div class="bloom-msg error">' + esc(peer.LastError) + '</div>' : '') +
-                        '<div class="bloom-cols">' +
-                            '<div><strong>' + esc(t('iShare', peer.ShownName)) + '</strong><div class="bloom-libs" data-role="shares">' + shareBoxes + '</div></div>' +
-                            '<div><strong>' + esc(t('theyShare', peer.ShownName)) + '</strong><div data-role="imports">' + imports + '</div></div>' +
-                        '</div>' +
-                        '<div class="inputContainer" style="margin:1em 0 .4em">' +
-                            '<input is="emby-input" type="text" data-role="alias" maxlength="40" label="' + esc(t('friendName')) + '" value="' + esc(peer.Alias || '') + '" placeholder="' + esc(peer.Name) + '" />' +
-                            '<div class="fieldDescription">' + esc(t('friendNameHelp', peer.Name)) + '</div>' +
-                        '</div>' +
-                        '<div class="checkboxContainer" style="margin:.6em 0"><label class="emby-checkbox-label"><input type="checkbox" is="emby-checkbox" data-role="enabled"' + (peer.Enabled ? ' checked' : '') + ' /><span>' + esc(t('active')) + '</span></label></div>' +
-                        '<div class="bloom-row">' +
-                            '<button is="emby-button" type="button" class="raised button-submit emby-button bloom-small" data-action="save"><span>' + esc(t('save')) + '</span></button>' +
-                            '<button is="emby-button" type="button" class="raised emby-button bloom-small" data-action="sync"' + (peer.Busy ? ' disabled' : '') + '><span>' + esc(t('syncNow')) + '</span></button>' +
-                            '<button is="emby-button" type="button" class="raised emby-button bloom-small" data-action="remove"><span>' + esc(t('removeFriend')) + '</span></button>' +
-                        '</div>' +
-                        '<div class="bloom-msg" data-role="msg"></div>' +
-                    '</div>';
-                }).join('');
-
-                // Cards the admin is editing are put back as they were (only their status is refreshed):
-                // re-rendering them while a sync runs would throw away unsaved changes.
-                Array.prototype.forEach.call(Object.keys(editing), function (id) {
-                    var fresh = container.querySelector('[data-peer="' + id + '"]');
-                    var old = editing[id];
+                // Settings the admin is changing are put back as they were, with only the row (the friend's state)
+                // and the buttons refreshed: re-rendering them while a sync runs would throw away unsaved changes.
+                Object.keys(kept).forEach(function (peerId) {
+                    var fresh = container.querySelector('[data-peer="' + peerId + '"]');
+                    var old = kept[peerId];
                     if (!fresh) return;
-                    old.querySelector('.bloom-pill').outerHTML = fresh.querySelector('.bloom-pill').outerHTML;
-                    old.querySelector('[data-action="sync"]').disabled = fresh.querySelector('[data-action="sync"]').disabled;
+                    old.querySelector('.bloom-peer-row').innerHTML = fresh.querySelector('.bloom-peer-row').innerHTML;
+                    ['sync', 'pause'].forEach(function (action) {
+                        old.querySelector('[data-action="' + action + '"]').replaceWith(fresh.querySelector('[data-action="' + action + '"]'));
+                    });
                     fresh.replaceWith(old);
                 });
 
@@ -1331,9 +1501,26 @@
                 }
             });
 
-            $('#bloomPeers').addEventListener('change', function (e) {
+            // Any change shows the friend's Save button.
+            function markEditing(e) {
                 var card = e.target.closest('[data-peer]');
                 if (card) card.setAttribute('data-editing', '1');
+                return card;
+            }
+
+            $('#bloomPeers').addEventListener('input', markEditing);
+
+            $('#bloomPeers').addEventListener('change', function (e) {
+                var card = markEditing(e);
+                if (card && e.target.getAttribute('data-role') === 'audience') {
+                    var some = e.target.value === 'some';
+                    card.querySelector('[data-role="audience-users"]').classList.toggle('bloom-hidden', !some);
+
+                    // Nobody ticked yet: administrators keep seeing the friend's items unless unticked.
+                    if (some && !card.querySelector('input[data-user]:checked')) {
+                        Array.prototype.forEach.call(card.querySelectorAll('input[data-user][data-admin]'), function (box) { box.checked = true; });
+                    }
+                }
             });
 
             $('#bloomPeers').addEventListener('click', async function (e) {
@@ -1344,6 +1531,29 @@
                 var peer = state.Peers.filter(function (p) { return p.Id === peerId; })[0];
                 var msg = card.querySelector('[data-role="msg"]');
                 var action = button.getAttribute('data-action');
+                if (action === 'toggle') {
+                    var open = !card.classList.contains('bloom-peer-open');
+                    card.classList.toggle('bloom-peer-open', open);
+                    button.setAttribute('aria-expanded', String(open));
+                    card.querySelector('.bloom-peer-panel').classList.toggle('bloom-hidden', !open);
+                    if (open) openPeers[peerId] = true; else delete openPeers[peerId];
+                    return;
+                }
+                if (action === 'rename') {
+                    card.setAttribute('data-renaming', '1');
+                    card.querySelector('[data-role="name-view"]').classList.add('bloom-hidden');
+                    card.querySelector('[data-role="name-edit"]').classList.remove('bloom-hidden');
+                    var alias = card.querySelector('[data-role="alias"]');
+                    alias.focus();
+                    alias.select();
+                    return;
+                }
+                if (action === 'cancel') {
+                    card.removeAttribute('data-editing');
+                    card.removeAttribute('data-renaming');
+                    renderPeers();
+                    return;
+                }
                 try {
                     if (action === 'save') {
                         var imports = Array.prototype.map.call(card.querySelectorAll('select[data-import]'), function (sel) {
@@ -1352,19 +1562,26 @@
                                 ? { RemoteLibraryId: sel.getAttribute('data-import'), Mode: 'Merge', TargetLibrary: v.substring(6) }
                                 : { RemoteLibraryId: sel.getAttribute('data-import'), Mode: v === 'separate' ? 'Separate' : 'Ignore' };
                         });
+                        var everyone = card.querySelector('[data-role="audience"]').value === 'all';
                         await call('POST', 'Peers/' + encodeURIComponent(peerId), {
-                            Enabled: card.querySelector('[data-role="enabled"]').checked,
+                            VisibleToEveryone: everyone,
+                            VisibleTo: everyone ? null : Array.prototype.map.call(card.querySelectorAll('input[data-user]:checked'), function (box) { return box.getAttribute('data-user'); }),
                             Alias: card.querySelector('[data-role="alias"]').value.trim(),
                             SharedLibraryIds: checkedLibs(card.querySelector('[data-role="shares"]')),
                             Imports: imports
                         });
                         message(msg, t('savedUpdating'), 'success');
                         card.removeAttribute('data-editing');
+                        card.removeAttribute('data-renaming');
                         setTimeout(load, 1500);
                     } else if (action === 'sync') {
                         button.disabled = true;
                         message(msg, t('statusSyncing'));
                         await call('POST', 'Peers/' + encodeURIComponent(peerId) + '/Sync');
+                        await load();
+                    } else if (action === 'pause') {
+                        button.disabled = true;
+                        await call('POST', 'Peers/' + encodeURIComponent(peerId), { Enabled: !peer.Enabled });
                         await load();
                     } else if (action === 'remove') {
                         if (!window.confirm(t('confirmRemove', peer.ShownName))) return;

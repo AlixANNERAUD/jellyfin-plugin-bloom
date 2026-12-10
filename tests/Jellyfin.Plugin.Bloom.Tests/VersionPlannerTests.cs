@@ -13,6 +13,50 @@ public sealed class VersionPlannerTests
     private static VersionCandidate Movie(Guid id, bool federated, int width, Guid? primary = null, params string[] keys)
         => new(id, federated, keys.Length == 0 ? ["tmdb:1"] : keys, width, primary);
 
+    private static readonly Guid Me = Guid.Parse("00000000-0000-0000-0000-0000000000e1");
+    private static readonly Guid Kid = Guid.Parse("00000000-0000-0000-0000-0000000000e2");
+
+    private static VersionCandidate Restricted(Guid id, int width, Guid[] audience, Guid? primary = null)
+        => new(id, true, ["tmdb:1"], width, primary, audience);
+
+    [Fact]
+    public void OurCopyStandsForAFriendOnlySomeUsersSee()
+    {
+        // Jellyfin leaves the friend's copy out of the version picker of those who don't see it.
+        var plan = VersionPlanner.Plan([Movie(Mine, false, 1920), Restricted(Alice, 3840, [Me])], enabled: true);
+
+        Assert.Equal(Mine, plan[Alice]);
+    }
+
+    [Fact]
+    public void AFriendEveryoneSeesStandsForOneOnlySomeUsersSee()
+    {
+        // Even when that one is better, and was shown so far: users who don't see it would see neither.
+        var plan = VersionPlanner.Plan([Restricted(Alice, 3840, [Me]), Movie(Claire, true, 1920, primary: Alice)], enabled: true);
+
+        Assert.Equal(Claire, plan[Alice]);
+        Assert.Null(plan[Claire]);
+    }
+
+    [Fact]
+    public void CopiesSeenByDifferentUsersStayApart()
+    {
+        var plan = VersionPlanner.Plan([Restricted(Alice, 3840, [Me]), Restricted(Claire, 1920, [Kid])], enabled: true);
+
+        Assert.Null(plan[Alice]);
+        Assert.Null(plan[Claire]);
+    }
+
+    [Fact]
+    public void ACopyGoesBehindOneSeenByMoreUsers()
+    {
+        var plan = VersionPlanner.Plan([Restricted(Alice, 3840, [Me]), Restricted(Claire, 1920, [Me, Kid])], enabled: true);
+
+        Assert.Equal(Claire, plan[Alice]);
+        Assert.True(VersionPlanner.Covers(null, [Me]));
+        Assert.False(VersionPlanner.Covers([Me], null));
+    }
+
     [Fact]
     public void AFriendsCopyBecomesAVersionOfOurs()
     {

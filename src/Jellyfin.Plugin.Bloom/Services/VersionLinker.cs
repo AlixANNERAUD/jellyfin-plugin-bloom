@@ -228,6 +228,9 @@ public sealed class VersionLinker : ILibraryPostScanTask
             ? movies.ToDictionary(m => m.Id, m => OwnedIndex.Keys(m.ProviderIds).ToList())
             : EpisodeKeys(folder, movies);
         var keyCounts = keys.Values.SelectMany(k => k).GroupBy(k => k, StringComparer.OrdinalIgnoreCase).ToDictionary(g => g.Key, g => g.Count(), StringComparer.OrdinalIgnoreCase);
+        var audiences = _store.Snapshot().Peers.ToDictionary(p => p.Id, p => p.VisibleTo, StringComparer.Ordinal);
+        IReadOnlyCollection<Guid>? AudienceOf(string? path)
+            => _catalog.PeerIdOf(path) is string peerId && audiences.TryGetValue(peerId, out var users) ? users : null;
         var candidates = movies.Select(m => new VersionCandidate(
                 m.Id,
                 _catalog.IsFederatedPath(m.Path),
@@ -235,16 +238,24 @@ public sealed class VersionLinker : ILibraryPostScanTask
 
                 // Reading the video stream costs a query: only for videos that have another copy.
                 keys[m.Id].Any(k => keyCounts[k] > 1) ? m.GetDefaultVideoStream()?.Width ?? 0 : 0,
-                m.PrimaryVersionId))
+                m.PrimaryVersionId,
+                AudienceOf(m.Path)))
             .ToList();
         var plan = VersionPlanner.Plan(candidates, enabled);
 
         var light = movies.ToDictionary(m => m.Id);
 
-        // A movie only friends have shows one copy's poster: every copy's badge names all the friends who have it.
+        // A movie only friends have shows one copy's poster: every copy's badge names all the friends who have it. Not a
+        // friend some of the users who see that poster don't see: its name would tell them it exists.
         foreach (var (copyId, members) in VersionPlanner.FriendsOnlyGroups(candidates, plan))
         {
-            var friends = members.Select(m => _catalog.PeerIdOf(light[m].Path)).OfType<string>().Distinct(StringComparer.Ordinal).ToList();
+            var shown = AudienceOf(light[members[0]].Path);
+            var friends = members
+                .Where(m => VersionPlanner.Covers(AudienceOf(light[m].Path), shown))
+                .Select(m => _catalog.PeerIdOf(light[m].Path))
+                .OfType<string>()
+                .Distinct(StringComparer.Ordinal)
+                .ToList();
             if (friends.Count > 1 && _catalog.FederatedKey(light[copyId].Path) is string key)
             {
                 shared[key] = friends;

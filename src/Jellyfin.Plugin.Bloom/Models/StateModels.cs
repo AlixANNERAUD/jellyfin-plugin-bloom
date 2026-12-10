@@ -32,6 +32,12 @@ public sealed class FederationState
 
     /// <summary>Gets or sets how Bloom works with Radarr and Sonarr.</summary>
     public ArrSettings Arr { get; set; } = new();
+
+    /// <summary>
+    /// Gets or sets the tags Bloom blocked for a friend that everyone sees again, or that is gone: they are taken out of
+    /// every user's blocked tags, then forgotten.
+    /// </summary>
+    public List<string> ReleasedTags { get; set; } = [];
 }
 
 /// <summary>User settings.</summary>
@@ -136,6 +142,18 @@ public sealed class PeerRecord
     /// (badge, tag, version picker, settings page).
     /// </summary>
     public string? Alias { get; set; }
+
+    /// <summary>
+    /// Gets or sets the users of this server who see the friend's items (null: everyone). The others have the friend's
+    /// tag among the tags their parental control blocks.
+    /// </summary>
+    public List<Guid>? VisibleTo { get; set; }
+
+    /// <summary>
+    /// Gets or sets the tags blocked for the users who don't see the friend's items: its tag in each language, for each
+    /// name it had since (an item keeps its old tag until Jellyfin reads it again).
+    /// </summary>
+    public List<string> BlockedTags { get; set; } = [];
 
     /// <summary>
     /// The friend's name as shown on this server: the admin's choice, or else the one its server announces.

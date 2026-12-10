@@ -6,11 +6,14 @@ using System.Net.Http;
 using System.Security.Cryptography;
 using System.Threading;
 using System.Threading.Tasks;
+using Jellyfin.Data;
+using Jellyfin.Database.Implementations.Enums;
 using Jellyfin.Plugin.Bloom.Crypto;
 using Jellyfin.Plugin.Bloom.Models;
 using Jellyfin.Plugin.Bloom.Services;
 using MediaBrowser.Common.Api;
 using MediaBrowser.Controller;
+using MediaBrowser.Controller.Library;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
@@ -40,6 +43,8 @@ public class AdminController : ControllerBase
     private readonly FederationPaths _paths;
     private readonly ArrSync _arr;
     private readonly LibrarySummary _summary;
+    private readonly FriendAccess _access;
+    private readonly IUserManager _userManager;
     private readonly IServerApplicationHost _appHost;
     private readonly ILogger<AdminController> _logger;
 
@@ -57,6 +62,8 @@ public class AdminController : ControllerBase
     /// <param name="versions">Version linker.</param>
     /// <param name="arr">Radarr and Sonarr.</param>
     /// <param name="summary">What is ours and what comes from friends.</param>
+    /// <param name="access">Keeps a friend's items away from the users who should not see them.</param>
+    /// <param name="userManager">User manager.</param>
     /// <param name="appHost">Application host.</param>
     /// <param name="logger">Logger.</param>
     public AdminController(
@@ -71,9 +78,13 @@ public class AdminController : ControllerBase
         FederationPaths paths,
         ArrSync arr,
         LibrarySummary summary,
+        FriendAccess access,
+        IUserManager userManager,
         IServerApplicationHost appHost,
         ILogger<AdminController> logger)
     {
+        _access = access;
+        _userManager = userManager;
         _arr = arr;
         _summary = summary;
         _versions = versions;
@@ -126,6 +137,11 @@ public class AdminController : ControllerBase
                 .Where(l => l.Locations.Length == 0 || l.Locations.Any(x => !_catalog.IsFederatedPath(x)))
                 .Select(l => new { l.Name, CollectionType = l.CollectionType ?? "mixed" }),
             Invites = state.Invites.Where(i => i.ExpiresUtc > DateTime.UtcNow).Select(i => new { i.Label, i.ExpiresUtc, i.SharedLibraryIds }),
+
+            // Who can be allowed to see a friend's items.
+            Users = _userManager.GetUsers()
+                .OrderBy(u => u.Username, StringComparer.CurrentCultureIgnoreCase)
+                .Select(u => new { u.Id, Name = u.Username, IsAdmin = u.HasPermission(PermissionKind.IsAdministrator) }),
             Peers = state.Peers.OrderBy(p => p.ShownName(), StringComparer.CurrentCultureIgnoreCase).Select(p => new
             {
                 p.Id,
@@ -146,6 +162,7 @@ public class AdminController : ControllerBase
                 // The tag their items carry, to filter them in Jellyfin (written in the server's language).
                 Tag = Text.GetInServerLanguage("FriendTag", p.ShownName()),
                 Busy = _sync.IsBusy(p.Id),
+                p.VisibleTo,
                 p.SharedLibraryIds,
                 p.Imports
             })
@@ -387,8 +404,17 @@ public class AdminController : ControllerBase
         string? error = null;
         var sharesChanged = false;
         var renamed = false;
+        var audienceChanged = false;
         var found = _store.UpdatePeer(peerId, p =>
         {
+            if (request.VisibleToEveryone.HasValue)
+            {
+                var visibleTo = request.VisibleToEveryone.Value ? null : (request.VisibleTo ?? []).Distinct().ToList();
+                audienceChanged = (visibleTo is null) != (p.VisibleTo is null)
+                    || (visibleTo is not null && !visibleTo.ToHashSet().SetEquals(p.VisibleTo!));
+                p.VisibleTo = visibleTo;
+            }
+
             if (request.Enabled.HasValue)
             {
                 p.Enabled = request.Enabled.Value;
@@ -439,6 +465,18 @@ public class AdminController : ControllerBase
         if (!found)
         {
             return NotFound(new { error = Text.Get("UnknownFriend") });
+        }
+
+        if (audienceChanged || renamed)
+        {
+            // Before the sync below writes their items under a new name: users who don't see them never do.
+            await _access.ApplyAsync().ConfigureAwait(false);
+        }
+
+        if (audienceChanged)
+        {
+            // A copy shown to everyone can't stand for one only some users see, and the other way round: regroup.
+            _ = Task.Run(() => _versions.LinkAsync(CancellationToken.None));
         }
 
         if (renamed)
@@ -771,6 +809,12 @@ public class AdminController : ControllerBase
 
         /// <summary>Gets or sets the name shown for this friend here (empty: the one its server announces; null: unchanged).</summary>
         public string? Alias { get; set; }
+
+        /// <summary>Gets or sets whether every user sees the friend's items (false: only <see cref="VisibleTo"/>; null: unchanged).</summary>
+        public bool? VisibleToEveryone { get; set; }
+
+        /// <summary>Gets or sets the users who see the friend's items, when not everyone does.</summary>
+        public List<Guid>? VisibleTo { get; set; }
     }
 
     /// <summary>Change of an import.</summary>
