@@ -73,6 +73,9 @@ public sealed class FederationSettings
     /// <summary>Gets or sets a short hash of this server's intro: friends download it again when it changes.</summary>
     public string? IntroTag { get; set; }
 
+    /// <summary>Gets or sets a value indicating whether this server's intro also plays before its own movies and episodes.</summary>
+    public bool PlayOwnIntro { get; set; }
+
     /// <summary>
     /// Gets or sets a value indicating whether copies of the same movie (ours in another quality, or several friends')
     /// are grouped as versions of one movie instead of being skipped or listed twice.

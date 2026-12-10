@@ -32,7 +32,9 @@ what you share. Then:
   "Shared by Alice", for filtering.
 - **Intros.** Set a short video as your server's intro: your friends' Jellyfin plays it before each of your
   movies, like a streaming service's logo, in the apps that support cinema mode (web, desktop, Android). Not when
-  resuming.
+  resuming. To play it before your own movies and episodes too, tick *Play my server's intro before my own
+  movies and episodes* in *Bloom → Libraries*. It is off by default. Jellyfin asks for the intro of a movie, not
+  of the version picked: your intro also plays when you pick a friend's version of one of your movies.
 - **No duplicates.** If you already have exactly the same file, it is not imported. If you have the movie or
   episode in another quality, your friend's copy becomes a **version** in Jellyfin's version picker ("Alice
   4K"), and yours stays the default. When several friends have a movie or episode you don't, it shows once, with

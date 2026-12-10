@@ -34,7 +34,10 @@ choisit ce qu'on partage. Ensuite :
   aussi un tag (`Fédération : Alice`) pour filtrer.
 - **Intros.** Mettez une courte vidéo comme intro de votre serveur : le Jellyfin de vos amis la passe avant chacun
   de vos films, comme le logo d'une plateforme, dans les applis qui gèrent le mode cinéma (web, ordinateur,
-  Android). Pas quand on reprend un film en cours.
+  Android). Pas quand on reprend un film en cours. Pour la passer aussi avant vos propres films et
+  épisodes, cochez *Passer l'intro de mon serveur avant mes films et épisodes* dans *Bloom → Bibliothèques*. C'est
+  désactivé par défaut. Jellyfin demande l'intro d'un film, pas de la version choisie : votre intro passe aussi
+  quand vous choisissez la version d'un ami pour l'un de vos films.
 - **Pas de doublons.** Si vous avez déjà exactement le même fichier, il n'est pas importé. Si vous avez le film ou
   l'épisode dans une autre qualité, la copie de votre ami devient une **version** dans le sélecteur de version de
   Jellyfin (« Alice 4K »), et la vôtre reste celle lue par défaut. Quand plusieurs amis ont un film ou un épisode

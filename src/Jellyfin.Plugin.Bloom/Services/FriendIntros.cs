@@ -5,6 +5,8 @@ using System.Threading.Tasks;
 using Jellyfin.Database.Implementations.Entities;
 using Jellyfin.Plugin.Bloom.Models;
 using MediaBrowser.Controller.Entities;
+using MediaBrowser.Controller.Entities.Movies;
+using MediaBrowser.Controller.Entities.TV;
 using MediaBrowser.Controller.Library;
 using Microsoft.Extensions.Logging;
 
@@ -12,7 +14,8 @@ namespace Jellyfin.Plugin.Bloom.Services;
 
 /// <summary>
 /// Plays a friend's intro before each of their movies and episodes, through Jellyfin's own intros (the "cinema mode"
-/// of its apps, which skips them when resuming). The video is the friend's, downloaded at sync like posters.
+/// of its apps, which skips them when resuming). The video is the friend's, downloaded at sync like posters. If the
+/// admin turns it on, this server's intro also plays before this server's own movies and episodes.
 /// </summary>
 public sealed class FriendIntroProvider : IIntroProvider
 {
@@ -45,32 +48,41 @@ public sealed class FriendIntroProvider : IIntroProvider
     /// <inheritdoc />
     public Task<IEnumerable<IntroInfo>> GetIntros(BaseItem item, User user)
     {
-        IEnumerable<IntroInfo> none = [];
-        if (!_store.Snapshot().Settings.PlayFriendIntros)
+        var settings = _store.Snapshot().Settings;
+        var peerId = _catalog.PeerIdOf(item.Path);
+        var intro = peerId is null ? OwnIntro(item, settings) : FriendIntro(peerId, settings);
+        IEnumerable<IntroInfo> intros = intro is { } found && File.Exists(found.Path)
+            ? [new IntroInfo { ItemId = FriendIntros.EnsureItem(_libraryManager, found.Path, found.Name, _logger) }]
+            : [];
+        return Task.FromResult(intros);
+    }
+
+    private (string Path, string Name)? FriendIntro(string peerId, FederationSettings settings)
+    {
+        var peer = _store.FindPeer(peerId);
+        if (!settings.PlayFriendIntros || peer is not { Enabled: true, RevokedByPeer: false } || string.IsNullOrEmpty(peer.IntroFile))
         {
-            return Task.FromResult(none);
+            return null;
         }
 
-        var peer = _store.FindPeer(_catalog.PeerIdOf(item.Path));
-        if (peer is not { Enabled: true, RevokedByPeer: false } || string.IsNullOrEmpty(peer.IntroFile))
+        return (Path.Combine(_paths.FriendIntroDir, peer.IntroFile), Text.Get("IntroName", peer.ShownName()));
+    }
+
+    // The type check keeps it off our other videos (extras, home videos...): a friend only has movies and shows.
+    private (string Path, string Name)? OwnIntro(BaseItem item, FederationSettings settings)
+    {
+        if (!settings.PlayOwnIntro || item is not (Movie or Episode) || string.IsNullOrEmpty(settings.IntroFile))
         {
-            return Task.FromResult(none);
+            return null;
         }
 
-        var path = Path.Combine(_paths.FriendIntroDir, peer.IntroFile);
-        if (!File.Exists(path))
-        {
-            return Task.FromResult(none);
-        }
-
-        IEnumerable<IntroInfo> intro = [new IntroInfo { ItemId = FriendIntros.EnsureItem(_libraryManager, path, Text.Get("IntroName", peer.ShownName()), _logger) }];
-        return Task.FromResult(intro);
+        return (Path.Combine(_paths.IntroDir, settings.IntroFile), Text.Get("IntroName", _store.GetDisplayName()));
     }
 }
 
 /// <summary>
-/// Friends' intro videos as Jellyfin items: Jellyfin only plays intros it knows, so each one is registered as a
-/// standalone video (outside any library, so it shows up nowhere else).
+/// Intro videos (friends' and ours) as Jellyfin items: Jellyfin only plays intros it knows, so each one is
+/// registered as a standalone video (outside any library, so it shows up nowhere else).
 /// </summary>
 public static class FriendIntros
 {
@@ -111,24 +123,36 @@ public static class FriendIntros
     /// </summary>
     /// <param name="libraryManager">Library manager.</param>
     /// <param name="path">Intro file.</param>
-    public static void Forget(ILibraryManager libraryManager, string? path)
+    /// <param name="logger">Logger for a file that cannot be deleted, if any.</param>
+    public static void Forget(ILibraryManager libraryManager, string? path, ILogger? logger = null)
     {
         if (string.IsNullOrEmpty(path))
         {
             return;
         }
 
-        if (libraryManager.GetItemById(libraryManager.GetNewItemId(path, typeof(Video))) is { } item)
-        {
-            libraryManager.DeleteItem(item, new DeleteOptions { DeleteFileLocation = false });
-        }
-
+        Unregister(libraryManager, path);
         try
         {
             File.Delete(path);
         }
-        catch (IOException)
+        catch (IOException ex)
         {
+            logger?.LogWarning(ex, "Bloom: could not delete intro {Path}", path);
+        }
+    }
+
+    /// <summary>
+    /// Removes the item of an intro file and keeps the file. Jellyfin keeps what it learnt about a file (length...)
+    /// in its item, so a file replaced under the same path needs a new item.
+    /// </summary>
+    /// <param name="libraryManager">Library manager.</param>
+    /// <param name="path">Intro file.</param>
+    public static void Unregister(ILibraryManager libraryManager, string path)
+    {
+        if (libraryManager.GetItemById(libraryManager.GetNewItemId(path, typeof(Video))) is { } item)
+        {
+            libraryManager.DeleteItem(item, new DeleteOptions { DeleteFileLocation = false });
         }
     }
 

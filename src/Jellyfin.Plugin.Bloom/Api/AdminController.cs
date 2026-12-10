@@ -45,6 +45,7 @@ public class AdminController : ControllerBase
     private readonly LibrarySummary _summary;
     private readonly FriendAccess _access;
     private readonly IUserManager _userManager;
+    private readonly ILibraryManager _libraryManager;
     private readonly IServerApplicationHost _appHost;
     private readonly ILogger<AdminController> _logger;
 
@@ -64,6 +65,7 @@ public class AdminController : ControllerBase
     /// <param name="summary">What is ours and what comes from friends.</param>
     /// <param name="access">Keeps a friend's items away from the users who should not see them.</param>
     /// <param name="userManager">User manager.</param>
+    /// <param name="libraryManager">Library manager.</param>
     /// <param name="appHost">Application host.</param>
     /// <param name="logger">Logger.</param>
     public AdminController(
@@ -80,11 +82,13 @@ public class AdminController : ControllerBase
         LibrarySummary summary,
         FriendAccess access,
         IUserManager userManager,
+        ILibraryManager libraryManager,
         IServerApplicationHost appHost,
         ILogger<AdminController> logger)
     {
         _access = access;
         _userManager = userManager;
+        _libraryManager = libraryManager;
         _arr = arr;
         _summary = summary;
         _versions = versions;
@@ -218,6 +222,7 @@ public class AdminController : ControllerBase
             s.Settings.GroupVersions = request.GroupVersions;
             s.Settings.SleepsWhenIdle = request.SleepsWhenIdle;
             s.Settings.PlayFriendIntros = request.PlayFriendIntros;
+            s.Settings.PlayOwnIntro = request.PlayOwnIntro;
         });
 
         // These change what friends' libraries look like here: apply them now rather than in 6 hours.
@@ -601,17 +606,22 @@ public class AdminController : ControllerBase
         var tag = Convert.ToHexStringLower(hash.GetHashAndReset())[..16];
         var name = "intro" + extension;
         var previous = OwnIntro();
-        System.IO.File.Move(upload, Path.Combine(_paths.IntroDir, name), true);
-        if (previous is not null && !string.Equals(Path.GetFileName(previous), name, StringComparison.Ordinal))
-        {
-            System.IO.File.Delete(previous);
-        }
-
+        var path = Path.Combine(_paths.IntroDir, name);
+        System.IO.File.Move(upload, path, true);
         _store.Update(s =>
         {
             s.Settings.IntroFile = name;
             s.Settings.IntroTag = tag;
         });
+
+        // The settings change first, so a playback that starts now cannot register the old file again. The name
+        // does not change: drop the item of the old video, after the move so it cannot come back.
+        UnregisterIntro(path);
+        if (previous is not null && !string.Equals(Path.GetFileName(previous), name, StringComparison.Ordinal))
+        {
+            FriendIntros.Forget(_libraryManager, previous, _logger);
+        }
+
         NotifyFriends("intro");
         return new { Size = total, IntroTag = tag };
     }
@@ -623,16 +633,15 @@ public class AdminController : ControllerBase
     [HttpDelete("Intro")]
     public ActionResult DeleteIntro()
     {
-        if (OwnIntro() is { } path)
-        {
-            System.IO.File.Delete(path);
-        }
-
+        var previous = OwnIntro();
         _store.Update(s =>
         {
             s.Settings.IntroFile = null;
             s.Settings.IntroTag = null;
         });
+
+        // After the settings change, so a playback that starts now cannot register the file again.
+        FriendIntros.Forget(_libraryManager, previous, _logger);
         NotifyFriends("intro");
         return NoContent();
     }
@@ -711,6 +720,19 @@ public class AdminController : ControllerBase
                 Added = book.Sonarr.Added.Count
             }
         };
+    }
+
+    // The new video is already saved: a failure here leaves the old item (and its length) until the next upload.
+    private void UnregisterIntro(string path)
+    {
+        try
+        {
+            FriendIntros.Unregister(_libraryManager, path);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "Bloom: could not drop the item of the old intro {Path}", path);
+        }
     }
 
     private string? OwnIntro()

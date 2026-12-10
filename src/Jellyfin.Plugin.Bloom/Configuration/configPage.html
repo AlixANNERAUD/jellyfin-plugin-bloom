@@ -293,6 +293,13 @@
                             </label>
                             <div class="fieldDescription checkboxFieldDescription" data-i18n="friendIntrosHelp"></div>
                         </div>
+                        <div class="checkboxContainer checkboxContainer-withDescription">
+                            <label class="emby-checkbox-label">
+                                <input id="bloomOwnIntro" type="checkbox" is="emby-checkbox" />
+                                <span data-i18n="ownIntro"></span>
+                            </label>
+                            <div class="fieldDescription checkboxFieldDescription" data-i18n="ownIntroHelp"></div>
+                        </div>
                         <button is="emby-button" type="submit" class="raised button-submit emby-button"><span data-i18n="save"></span></button>
                         <div class="bloom-msg"></div>
                     </div>
@@ -414,8 +421,10 @@
                     style_Classic: 'Classic pill (before 0.2.3)',
                     friendIntros: 'Play my friends\' intros before their movies',
                     friendIntrosHelp: 'In Jellyfin apps with cinema mode (web, desktop, Android), when a movie starts from the beginning.',
+                    ownIntro: 'Play my server\'s intro before my own movies and episodes',
+                    ownIntroHelp: 'Before this server\'s own movies and episodes, in Jellyfin apps with cinema mode (web, desktop, Android), when one starts from the beginning. It is the video set in the This server tab.',
                     introVideoTitle: 'My server\'s intro',
-                    introVideoHelp: 'A short video your friends\' Jellyfin plays before each of your movies, when they start one from the beginning. MP4, MOV, WebM or MKV, 100 MB at most.',
+                    introVideoHelp: 'A short video your friends\' Jellyfin plays before each of your movies, when they start one from the beginning. It can play before your own movies and episodes too: see the Libraries tab. MP4, MOV, WebM or MKV, 100 MB at most.',
                     introVideoNone: 'No intro.',
                     introVideoSet: 'Intro set ({0} MB). Your friends get it at their next sync.',
                     introVideoPick: 'Choose a video…',
@@ -599,8 +608,10 @@
                     style_Classic: 'Pilule classique (avant 0.2.3)',
                     friendIntros: 'Passer l\'intro de mes amis avant leurs films',
                     friendIntrosHelp: 'Dans les applis Jellyfin qui ont le mode cinéma (web, ordinateur, Android), quand un film démarre depuis le début.',
+                    ownIntro: 'Passer l\'intro de mon serveur avant mes films et épisodes',
+                    ownIntroHelp: 'Avant les films et épisodes de ce serveur, dans les applis Jellyfin qui ont le mode cinéma (web, ordinateur, Android), quand la lecture démarre depuis le début. C\'est la vidéo choisie dans l\'onglet Ce serveur.',
                     introVideoTitle: 'Intro de mon serveur',
-                    introVideoHelp: 'Une courte vidéo que le Jellyfin de vos amis passe avant chacun de vos films, quand ils le démarrent depuis le début. MP4, MOV, WebM ou MKV, 100 Mo au maximum.',
+                    introVideoHelp: 'Une courte vidéo que le Jellyfin de vos amis passe avant chacun de vos films, quand ils le démarrent depuis le début. Elle peut aussi passer avant vos propres films et épisodes : voir l\'onglet Bibliothèques. MP4, MOV, WebM ou MKV, 100 Mo au maximum.',
                     introVideoNone: 'Pas d\'intro.',
                     introVideoSet: 'Intro en place ({0} Mo). Vos amis la récupèrent à leur prochaine synchronisation.',
                     introVideoPick: 'Choisir une vidéo…',
@@ -985,6 +996,7 @@
                 $('#bloomNotify').checked = !!s.Settings.NotifyPeersOnChange;
                 renderBadgeStyles(s.Settings.BadgePosters ? (s.Settings.BadgeStyle || 'Glass') : 'none');
                 $('#bloomFriendIntros').checked = s.Settings.PlayFriendIntros !== false;
+                $('#bloomOwnIntro').checked = !!s.Settings.PlayOwnIntro;
                 renderIntro(s.Intro);
                 $('#bloomVersions').checked = !!s.Settings.GroupVersions;
                 $('#bloomSleeps').checked = !!s.Settings.SleepsWhenIdle;
@@ -1355,6 +1367,7 @@
                         BadgePosters: $('#bloomBadgeStyle').value !== 'none',
                         BadgeStyle: $('#bloomBadgeStyle').value === 'none' ? (state.Settings.BadgeStyle || 'Glass') : $('#bloomBadgeStyle').value,
                         PlayFriendIntros: $('#bloomFriendIntros').checked,
+                        PlayOwnIntro: $('#bloomOwnIntro').checked,
                         GroupVersions: $('#bloomVersions').checked,
                         SleepsWhenIdle: $('#bloomSleeps').checked
                     });
